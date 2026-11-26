@@ -32,8 +32,20 @@ export default function AccountApp() {
   const [screen, setScreen] = useState<AppScreen>('path')
   const [runnerActive, setRunnerActive] = useState(false)
   const [legalOpen, setLegalOpen] = useState(false)
+  const [darkTheme, setDarkTheme] = useState(() => document.documentElement.dataset.theme === 'dark')
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+
+  function toggleTheme() {
+    const theme = darkTheme ? 'light' : 'dark'
+    document.documentElement.dataset.theme = theme
+    setDarkTheme(theme === 'dark')
+    try {
+      localStorage.setItem('siculingo-theme', theme)
+    } catch (error) {
+      console.warn('Impossibile salvare il tema selezionato.', error)
+    }
+  }
 
   useEffect(() => {
     const onOnline = () => setIsOnline(true)
@@ -232,6 +244,9 @@ export default function AccountApp() {
         <summary><span aria-hidden="true">{Array.from(session.account.displayName)[0]?.toUpperCase()}</span>{session.account.displayName}</summary>
         <div><p>Accesso: 30 giorni dal login, senza rinnovo automatico.</p><button disabled={busy} onClick={event => { setScreen('profile'); event.currentTarget.closest('details')?.removeAttribute('open') }}>Il tuo profilo</button><button disabled={busy} onClick={event => { setScreen(screen === 'settings' ? 'path' : 'settings'); event.currentTarget.closest('details')?.removeAttribute('open') }}>{screen === 'settings' ? 'Torna a Impara' : 'Impostazioni account'}</button><button disabled={busy} onClick={() => void signOut(false)}>Esci da questo browser</button><button disabled={busy} onClick={() => void signOut(true)}>Esci da tutti i dispositivi</button></div>
       </details>}
+      <button type="button" className="theme-toggle account-secondary" aria-pressed={darkTheme} onClick={toggleTheme}>
+        Tema scuro
+      </button>
       {import.meta.env.DEV && session.kind !== 'authenticated' && <a className="account-dev-link" href="/foundation">Stato servizi</a>}
     </header>
     {error && session.kind === 'authenticated' && <div className="account-error account-global-error" role="alert">{error}</div>}

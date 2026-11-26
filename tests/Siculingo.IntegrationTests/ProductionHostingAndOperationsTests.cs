@@ -1,5 +1,7 @@
+using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Json;
+using System.Text;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Siculingo.Api.Features.Accounts;
@@ -17,11 +19,15 @@ public sealed class ProductionHostingAndOperationsTests
         var tempWebRoot = Path.Combine(Path.GetTempPath(), $"siculingo-wwwroot-{Guid.NewGuid():N}");
         var tempKeysDir = Path.Combine(Path.GetTempPath(), $"siculingo-keys-{Guid.NewGuid():N}");
         Directory.CreateDirectory(Path.Combine(tempWebRoot, "assets", "mascot"));
+        Directory.CreateDirectory(Path.Combine(tempWebRoot, "assets", "fonts"));
 
+        var bundle = string.Concat(Enumerable.Repeat("console.log('bundle');\n", 256));
+        var font = Enumerable.Repeat((byte)42, 16_384).ToArray();
         await File.WriteAllTextAsync(Path.Combine(tempWebRoot, "index.html"), "<!doctype html><title>Siculingo Prod</title><div id=\"root\"></div>");
         await File.WriteAllTextAsync(Path.Combine(tempWebRoot, "sw.js"), "self.addEventListener('fetch', () => {});");
         await File.WriteAllTextAsync(Path.Combine(tempWebRoot, "manifest.webmanifest"), "{\"name\":\"Siculingo\"}");
-        await File.WriteAllTextAsync(Path.Combine(tempWebRoot, "assets", "index-CM8aIZ_w.js"), "console.log('bundle');");
+        await File.WriteAllTextAsync(Path.Combine(tempWebRoot, "assets", "index-CM8aIZ_w.js"), bundle);
+        await File.WriteAllBytesAsync(Path.Combine(tempWebRoot, "assets", "fonts", "body.ttf"), font);
         await File.WriteAllBytesAsync(Path.Combine(tempWebRoot, "assets", "mascot", "ficodi.png"), [137, 80, 78, 71]);
 
         await using var prodFactory = new DatabaseApiFactory(
@@ -85,6 +91,28 @@ public sealed class ProductionHostingAndOperationsTests
                 var cache = hashedAssetResp.Headers.CacheControl?.ToString() ?? string.Empty;
                 Assert.Contains("immutable", cache);
                 Assert.Contains("31536000", cache);
+                Assert.Empty(hashedAssetResp.Content.Headers.ContentEncoding);
+                Assert.Equal(bundle, await hashedAssetResp.Content.ReadAsStringAsync());
+            }
+
+            foreach (var (asset, original) in new[]
+            {
+                ("/assets/index-CM8aIZ_w.js", Encoding.UTF8.GetBytes(bundle)),
+                ("/assets/fonts/body.ttf", font)
+            })
+            {
+                using var request = new HttpRequestMessage(HttpMethod.Get, asset);
+                request.Headers.AcceptEncoding.ParseAdd("br, gzip");
+                using var response = await client.SendAsync(request);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                Assert.Contains("br", response.Content.Headers.ContentEncoding);
+                Assert.Contains("Accept-Encoding", response.Headers.Vary);
+                var encoded = await response.Content.ReadAsByteArrayAsync();
+                Assert.True(encoded.Length < original.Length);
+                using var decoded = new BrotliStream(new MemoryStream(encoded), CompressionMode.Decompress);
+                using var buffer = new MemoryStream();
+                await decoded.CopyToAsync(buffer);
+                Assert.Equal(original, buffer.ToArray());
             }
 
             using (var kitAssetResp = await client.GetAsync("/assets/mascot/ficodi.png"))
@@ -95,10 +123,13 @@ public sealed class ProductionHostingAndOperationsTests
             }
 
             // 4. Unknown /api/* routes return 404 ProblemDetails JSON (never SPA index.html), and OpenAPI is disabled in Production
-            using (var unknownApiResp = await client.GetAsync("/api/v1/nonexistent-endpoint"))
+            using var unknownApiRequest = new HttpRequestMessage(HttpMethod.Get, "/api/v1/nonexistent-endpoint");
+            unknownApiRequest.Headers.AcceptEncoding.ParseAdd("br, gzip");
+            using (var unknownApiResp = await client.SendAsync(unknownApiRequest))
             {
                 Assert.Equal(HttpStatusCode.NotFound, unknownApiResp.StatusCode);
                 Assert.Equal("application/problem+json", unknownApiResp.Content.Headers.ContentType?.MediaType);
+                Assert.Empty(unknownApiResp.Content.Headers.ContentEncoding);
             }
 
             using (var missingStaticResp = await client.GetAsync("/assets/does-not-exist.js"))

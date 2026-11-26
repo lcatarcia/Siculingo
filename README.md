@@ -30,6 +30,7 @@ npm run dev
 ```
 
 - Applicazione e account: `http://127.0.0.1:5173`.
+- Il pulsante **Tema scuro** nella barra superiore funziona anche senza accesso. La scelta vale per questo browser; il tema chiaro è quello predefinito.
 - Stato servizi, solo in sviluppo: `http://127.0.0.1:5173/foundation`.
 - Prototipo visivo storico (Tappa 1, varianti A/B/C): archiviato fuori da `main` sul branch dedicato [`prototype/visual-guide`](https://github.com/lcatarcia/Siculingo/tree/prototype/visual-guide).
 - API: `http://127.0.0.1:5080/api/v1/system/status`.
@@ -96,6 +97,19 @@ Le bozze in `content\editorial` aumentano la difficoltà delle prime tre lezioni
 In **Redazione**, apri le prime tre lezioni di **Saluti e presentazioni** e incolla nel campo JSON il file corrispondente (`01-saluti-in-giro.json`, `02-presentazioni.json`, `03-reazioni.json`). Per `06-proverbi.json`, crea prima una nuova lezione nella stessa unità e poi incolla il JSON nella sua bozza. Salva e sottoponi le quattro bozze alla revisione: saranno visibili agli studenti solo dopo approvazione e pubblicazione da parte di un `Admin`. Il seed del pilota non sostituisce le bozze o revisioni salvate in Redazione e non rimuove le lezioni aggiunte.
 
 Riferimenti per la revisione: [LiveUnict](https://catania.liveuniversity.it/2018/12/02/camurria-amuninni-parole-modi-dire-siciliani/) per *amunìnni*, *peri peri*, *camurrìa* e *avaia*; [Operation Sicily](https://www.operationsicily.com/sicilian-language) per *talè* e *carusu*; [Sicily Insider](https://sicily-insider.com/sicilian-phrases/) per *Cu nesci, arrinesci*; [Be Sicily Mag](https://www.besicilymag.it/2026/07/varie/proverbio-siciliano-della-settimana-cu-avi-lingua-passa-u-mari/) per *Cu avi lingua passa u mari*; [Il Fatto di Catania](https://ilfattodicatania.it/2024/05/acqua-ravanti-e-ventu-darreri-il-motto-del-catanese-che-ha-scoperto-il-segreto-per-vivere-meglio.html) per il detto catanese.
+
+### Catania in gioco: due unità di ripasso
+
+**Catania a indizi** riusa saluti, cortesia e presentazioni in due mini-storie tra Villa Bellini e Castello Ursino. **La sfida del quartiere** rimette in gioco le stesse formule insieme a reazioni e proverbi: prima si capisce l'intenzione dal contesto, poi si ricostruiscono scambi sempre più lunghi, fino alla sfida del microfono. I 32 esercizi usano i quattro formati esistenti, senza cambiare la meccanica del sentiero.
+
+Dopo il setup, importa entrambe le unità in locale, in coda a **Le prime chiacchiere**:
+
+```powershell
+$drafts = (Resolve-Path .\content\editorial\catania-in-gioco.v1.json).Path
+dotnet run --project .\src\Siculingo.Api --launch-profile local -- --import-path-drafts $drafts
+```
+
+Il comando accetta solo bozze in Development e non sovrascrive le unità già importate. In **Redazione**, sottoponi le lezioni a revisione; pubblicale in ordine dopo le prime lezioni riviste e **Proverbi e detti siciliani**, così il lessico ricompare come ripasso. Vedi le [fonti e le note di revisione](RICERCA_PERCORSI_RIPASSO.md): le scene sono originali e le grafie catanesi restano da confermare.
 
 ## Contratti e verifiche
 

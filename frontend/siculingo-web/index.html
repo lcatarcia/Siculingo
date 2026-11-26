@@ -2,6 +2,15 @@
 <html lang="it">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      try {
+        if (localStorage.getItem('siculingo-theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      } catch (error) {
+        console.warn('Impossibile leggere il tema salvato.', error)
+      }
+    </script>
     <meta name="theme-color" content="#6A00F4" />
     <meta name="description" content="Siculingo — Impara il catanese dall'italiano a piccoli passi con Ficodì: lezioni interattive brevi, serie giornaliera, cuori, missioni e classifiche." />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

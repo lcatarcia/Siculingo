@@ -50,6 +50,62 @@ public sealed class AdminContentAndModerationTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Follow_on_units_join_the_path_in_order_only_after_review_and_survive_reseeding()
+    {
+        var json = await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "Editorial", "catania-in-gioco.v1.json"));
+        await using (var db = factory.CreateDbContext())
+        {
+            Assert.True(await PathDraftImporter.ImportAsync(db, json));
+            Assert.False(await PathDraftImporter.ImportAsync(db, json));
+        }
+
+        using var student = Client();
+        using var admin = Client();
+        await RegisterAsync(student, "studente_indizi");
+        await RegisterAsync(admin, "revisore_indizi");
+        await GrantRoleViaCliAsync("revisore_indizi:Admin");
+        await LoginAsync(admin, "revisore_indizi");
+
+        var path = await student.GetFromJsonAsync<LearningPathResponse>("/api/v1/learning/path");
+        Assert.Single(path!.Courses[0].Sections[0].Units);
+
+        var catalog = await admin.GetFromJsonAsync<EditorialCatalogResponse>("/api/v1/admin/catalog");
+        var units = catalog!.Courses[0].Sections[0].Units;
+        Assert.Equal(["Saluti e presentazioni", "Catania a indizi", "La sfida del quartiere"],
+            units.Select(unit => unit.Title));
+        foreach (var unit in units.Skip(1))
+        {
+            Assert.False(unit.IsPublished);
+            Assert.Equal(2, unit.Lessons.Count);
+            Assert.All(unit.Lessons, lesson => Assert.Equal("draft", lesson.EditorialState));
+        }
+
+        var first = units[1].Lessons[0];
+        var route = $"/api/v1/admin/lessons/{first.Id}";
+        using var denied = await PostCsrfAsync(admin, $"{route}/publish", new { });
+        Assert.Equal(HttpStatusCode.Conflict, denied.StatusCode);
+
+        using var submit = await PostCsrfAsync(admin, $"{route}/submit-review", new SubmitReviewRequest("Pronta"));
+        submit.EnsureSuccessStatusCode();
+        using var review = await PostCsrfAsync(admin, $"{route}/review", new ReviewLessonRequest(true, "Approvata"));
+        review.EnsureSuccessStatusCode();
+        using var publish = await PostCsrfAsync(admin, $"{route}/publish", new { });
+        publish.EnsureSuccessStatusCode();
+
+        await ReseedPilotAsync();
+        await using (var db = factory.CreateDbContext())
+            Assert.False(await PathDraftImporter.ImportAsync(db, json));
+
+        path = await student.GetFromJsonAsync<LearningPathResponse>("/api/v1/learning/path");
+        var publishedUnits = path!.Courses[0].Sections[0].Units;
+        Assert.Equal(["Saluti e presentazioni", "Catania a indizi"], publishedUnits.Select(unit => unit.Title));
+        var publishedLesson = Assert.Single(publishedUnits[1].Lessons);
+        Assert.Equal(first.Id, publishedLesson.Id);
+        Assert.Equal("locked", publishedLesson.Status);
+    }
+
+    [Fact]
     public async Task Role_boundaries_separate_students_editors_and_admins_and_cli_bootstrap_is_idempotent()
     {
         using var studentClient = Client();

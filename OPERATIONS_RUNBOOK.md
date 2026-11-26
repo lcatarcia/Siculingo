@@ -19,6 +19,7 @@ Per rispettare la scelta della **configurazione più economica possibile senza C
 ### Quote del profilo gratuito (`F1` + `SQL Free Offer`) e percorso di upgrade
 
 - **App Service `F1` Free:** tetto rigido di **60 minuti CPU/giorno**, **1 GB RAM**, **1 GB storage `/home`** (il pacchetto completo `siculingo-release.zip` pesa **~28,8 MB**, meno del 3% dello spazio disponibile) e **165 MB/giorno** di traffico in uscita. Se la quota giornaliera viene raggiunta, Azure sospende temporaneamente l'app fino al reset giornaliero senza fatturare alcun sovrapprezzo.
+- **Primo caricamento:** JavaScript, CSS e font TTF pubblici sotto `/assets/` vengono serviti con Brotli o gzip se supportati dal client. La cache degli asset resta invariata e le risposte delle API non vengono compresse da questa configurazione. Il piano Azure e le relative quote non cambiano.
 - **Latenza dopo inattività (cold start / auto-pause):** dopo 1 ora di inattività il database Serverless va in pausa; la prima richiesta al risveglio può impiegare **15–45 secondi** (gestita dai retry su errori transitori `40613`/`40197`/`40501` sia in EF Core sia in `OperationalCli`).
 - **Upgrade immediato senza cambiare codice né architettura:** se il traffico della beta supera i 60 min CPU/giorno o richiede dominio personalizzato con TLS gestito e `Always On`, basta aggiornare i parametri in `infra\main.bicepparam`:
   - `param appServicePlanSku = 'B1'`

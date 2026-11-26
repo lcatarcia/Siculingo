@@ -28,6 +28,16 @@
 .foundation-preview a { color: var(--purple); font-size: 12px; font-weight: 1000; text-decoration: none; display: inline-block; margin-top: 12px; }
 .foundation-preview a > span { margin-left: 9px; }
 .foundation-content > footer { color: var(--muted); font: 10px/1.8 Inter, sans-serif; margin-top: 24px; }
+:root[data-theme="dark"] {
+  .foundation-header > img { background: #eedeff; border-radius: 12px; }
+  .foundation-check code { color: var(--muted); }
+  .foundation-check.ready .foundation-check-icon { background: var(--success-bg); }
+  .foundation-check.ready :is(.foundation-check-icon, .foundation-check-label) { color: var(--success-text); }
+  .foundation-check.error .foundation-check-icon { background: var(--danger-bg); }
+  .foundation-check.error :is(.foundation-check-icon, .foundation-check-label) { color: var(--danger-text); }
+  .foundation-preview { border-color: var(--warm-line); }
+  .foundation-preview :is(.foundation-eyebrow, p) { color: var(--warm-text); }
+}
 @media (max-width: 600px) {
   .foundation-page { padding: 15px 20px 35px; }
   .foundation-header > img { width: 135px; height: 50px; }

@@ -14,8 +14,9 @@
 
 :root {
   font-family: Nunito, sans-serif;
-  color: #332447;
-  background: #fff;
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--page);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -28,6 +29,38 @@
   --ink: #332447;
   --muted: #766b84;
   --line: #ece7f1;
+  --page: #fff;
+  --purple-fill: var(--purple);
+  --purple-edge: var(--purple-dark);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #18121f;
+  --surface: #231b2d;
+  --surface-raised: #2b2137;
+  --surface-muted: #32263f;
+  --ink: #f5edf9;
+  --muted: #c6b8d3;
+  --line: #50415e;
+  --purple: #c9a8ff;
+  --purple-dark: #e0ccff;
+  --purple-soft: #392653;
+  --purple-fill: #7136c5;
+  --purple-edge: #502681;
+  --cream: #38291e;
+  --warm-text: #f2d293;
+  --warm-bg: #382d1a;
+  --warm-line: #896c36;
+  --success-text: #b7ee9e;
+  --success-bg: #233620;
+  --success-line: #557a47;
+  --danger-text: #ffc0cb;
+  --danger-bg: #44232e;
+  --danger-line: #895064;
+  --info-text: #b9dfff;
+  --info-bg: #243347;
+  --info-line: #516780;
 }
 
 * { box-sizing: border-box; }
@@ -37,7 +70,7 @@ button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:disabled { cursor: not-allowed; }
 button, a { touch-action: manipulation; }
 button:focus-visible, a:focus-visible, summary:focus-visible {
-  outline: 3px solid #6a00f4;
+  outline: 3px solid var(--purple);
   outline-offset: 5px;
 }
 h1, h2, h3, p { margin: 0; }
@@ -45,7 +78,7 @@ h1, h2, h3 { text-wrap: balance; }
 h1:focus { outline: none; }
 img { display: block; max-width: 100%; }
 button { color: inherit; }
-::selection { color: #fff; background: #6a00f4; }
+::selection { color: #fff; background: var(--purple-fill); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }

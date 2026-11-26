@@ -52,6 +52,11 @@ public static partial class ProductionHosting
     {
         services.Configure<HostingOptions>(configuration.GetSection(HostingOptions.SectionName));
         services.Configure<DataProtectionStorageOptions>(configuration.GetSection(DataProtectionStorageOptions.SectionName));
+        services.AddResponseCompression(options =>
+        {
+            options.EnableForHttps = true;
+            options.MimeTypes = ["text/css", "text/javascript", "application/javascript", "application/x-font-ttf"];
+        });
 
         services.AddDataProtection()
             .SetApplicationName("Siculingo");
@@ -123,6 +128,10 @@ public static partial class ProductionHosting
 
         var contentTypeProvider = new FileExtensionContentTypeProvider();
         contentTypeProvider.Mappings[".webmanifest"] = "application/manifest+json";
+
+        // Only public static assets; never compress personalized responses here.
+        app.UseWhen(context => context.Request.Path.StartsWithSegments("/assets"),
+            assets => assets.UseResponseCompression());
 
         app.UseDefaultFiles(new DefaultFilesOptions
         {

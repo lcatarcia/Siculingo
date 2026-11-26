@@ -40,7 +40,7 @@ public sealed record PilotDraft(
         return lesson;
     }
 
-    private static void ValidateLesson(PilotLessonDraft lesson)
+    internal static void ValidateLesson(PilotLessonDraft lesson)
     {
         if (lesson.Id == Guid.Empty || !ValidText(lesson.Title, 160)
             || !ValidText(lesson.Objective) || !ValidText(lesson.ReviewNote)

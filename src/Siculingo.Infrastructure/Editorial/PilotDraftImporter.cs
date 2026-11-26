@@ -124,8 +124,9 @@ public static class PilotDraftImporter
         }
 
         var sections = existing.Sections;
-        var units = sections.SelectMany(section => section.Units).ToList();
         var pilotLessonIds = draft.Lessons.Select(lesson => lesson.Id).ToHashSet();
+        var units = sections.SelectMany(section => section.Units)
+            .Where(unit => unit.Lessons.Any(lesson => pilotLessonIds.Contains(lesson.Id))).ToList();
         var lessons = units.SelectMany(unit => unit.Lessons)
             .Where(lesson => pilotLessonIds.Contains(lesson.Id)).OrderBy(lesson => lesson.SortOrder).ToList();
         if (sections.Count != 1 || units.Count != 1 || lessons.Count != draft.Lessons.Count

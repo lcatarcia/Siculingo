@@ -31,6 +31,20 @@ public static class OperationalCli
             return true;
         }
 
+        if (configuration["import-path-drafts"] is { } pathDrafts)
+        {
+            if (!app.Environment.IsDevelopment())
+                throw new InvalidOperationException("Follow-on draft import (--import-path-drafts) is allowed only in Development.");
+
+            await using var scope = app.Services.CreateAsyncScope();
+            var changed = await PathDraftImporter.ImportAsync(
+                scope.ServiceProvider.GetRequiredService<SiculingoDbContext>(),
+                await File.ReadAllTextAsync(pathDrafts));
+            app.Logger.LogInformation("Follow-on import: {Result}.",
+                changed ? "saved new unpublished units and lessons" : "units already present; editorial changes left intact");
+            return true;
+        }
+
         if (HasSwitch(configuration, args, "migrate-only"))
         {
             await ExecuteWithSqlWakeupRetryAsync(app.Logger, "database migration", async () =>

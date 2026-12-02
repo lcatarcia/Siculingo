@@ -100,6 +100,12 @@ public static class AdministrationEndpoints
             .RequireAuthorization(AdminRoles.AdminPolicy)
             .AddEndpointFilter<AccountAntiforgeryFilter>();
 
+        adminOnly.MapPost("/path-drafts/detti-di-catania", ImportDettiDiCataniaDrafts)
+            .WithName("ImportDettiDiCataniaDrafts")
+            .ProducesProblem(401)
+            .ProducesProblem(403)
+            .ProducesProblem(409);
+
         adminOnly.MapPost("/lessons/{lessonId:guid}/review", ReviewLessonDraft)
             .WithName("ReviewLessonDraft")
             .ProducesProblem(400)
@@ -363,6 +369,33 @@ public static class AdministrationEndpoints
                 .ToList())).ToList();
 
         return TypedResults.Ok(new EditorialCatalogResponse(mappedCourses));
+    }
+
+    private static async Task<Results<Ok<ImportPathDraftsResponse>, UnauthorizedHttpResult, ProblemHttpResult>> ImportDettiDiCataniaDrafts(
+        ClaimsPrincipal principal,
+        UserManager<ApplicationUser> users,
+        SiculingoDbContext db,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        var actor = await users.GetUserAsync(principal);
+        if (actor is null)
+            return TypedResults.Unauthorized();
+
+        try
+        {
+            var json = await File.ReadAllTextAsync(
+                Path.Combine(AppContext.BaseDirectory, "content", "editorial", "detti-di-catania.v1.json"), cancellationToken);
+            var imported = await PathDraftImporter.ImportAsync(db, json, cancellationToken,
+                CreateAuditEntry(actor, "path.drafts.imported", "path-draft", "detti-di-catania.v1",
+                    "Importate le unità di Detti di Catania in bozza, non pubblicate.", clock.GetUtcNow()));
+            return TypedResults.Ok(new ImportPathDraftsResponse(imported));
+        }
+        catch (PathDraftImporter.ImportConflictException ex)
+        {
+            return TypedResults.Problem(statusCode: 409, title: "Importazione in conflitto con il catalogo",
+                detail: ex.Message);
+        }
     }
 
     private static async Task<Results<Ok<EditorialLessonDetailResponse>, ProblemHttpResult>> GetEditorialLesson(
@@ -1310,9 +1343,17 @@ public static class AdministrationEndpoints
         string targetKind,
         string targetIdentifier,
         string summary,
-        DateTimeOffset nowUtc)
-    {
-        db.AdminAuditEntries.Add(new AdminAuditEntry
+        DateTimeOffset nowUtc) =>
+        db.AdminAuditEntries.Add(CreateAuditEntry(actor, actionType, targetKind, targetIdentifier, summary, nowUtc));
+
+    private static AdminAuditEntry CreateAuditEntry(
+        ApplicationUser actor,
+        string actionType,
+        string targetKind,
+        string targetIdentifier,
+        string summary,
+        DateTimeOffset nowUtc) =>
+        new()
         {
             ActorUserId = actor.Id,
             ActorUsername = actor.UserName ?? "staff",
@@ -1321,8 +1362,7 @@ public static class AdministrationEndpoints
             TargetIdentifier = targetIdentifier,
             Summary = summary,
             CreatedAtUtc = nowUtc
-        });
-    }
+        };
 
     private static string? NormalizeRoleName(string? raw) => raw?.Trim().ToLowerInvariant() switch
     {
@@ -1445,6 +1485,7 @@ public sealed record AdminOverviewResponse(
     int OpenReports);
 
 public sealed record EditorialCatalogResponse(IReadOnlyList<EditorialCourseDto> Courses);
+public sealed record ImportPathDraftsResponse(bool Imported);
 public sealed record EditorialCourseDto(Guid Id, string Code, string Name, bool IsPublished, IReadOnlyList<EditorialSectionDto> Sections);
 public sealed record EditorialSectionDto(Guid Id, string Title, int SortOrder, bool IsPublished, IReadOnlyList<EditorialUnitDto> Units);
 public sealed record EditorialUnitDto(Guid Id, string Title, int SortOrder, bool IsPublished, IReadOnlyList<EditorialLessonSummaryDto> Lessons);

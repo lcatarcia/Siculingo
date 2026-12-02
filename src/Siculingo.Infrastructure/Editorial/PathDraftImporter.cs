@@ -1,6 +1,7 @@
 using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Siculingo.Domain.Administration;
 using Siculingo.Domain.Learning;
 using Siculingo.Infrastructure.Persistence;
 
@@ -9,7 +10,10 @@ namespace Siculingo.Infrastructure.Editorial;
 public static class PathDraftImporter
 {
     public static async Task<bool> ImportAsync(
-        SiculingoDbContext db, string json, CancellationToken cancellationToken = default)
+        SiculingoDbContext db,
+        string json,
+        CancellationToken cancellationToken = default,
+        AdminAuditEntry? auditEntry = null)
     {
         var draft = Parse(json);
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
@@ -19,7 +23,7 @@ public static class PathDraftImporter
             .SingleOrDefaultAsync(item => item.SortOrder == 0 &&
                 db.Courses.Any(course => course.Id == item.CourseId && course.Code == PilotDraftImporter.CourseCode
                     && course.IsPublished), cancellationToken)
-            ?? throw new InvalidOperationException("Set up the published pilot course before importing follow-on units.");
+            ?? throw new ImportConflictException("Il corso pilota deve essere pubblicato prima di importare nuove unità.");
 
         var unitIds = draft.Units.Select(unit => unit.Id).ToHashSet();
         var existing = section.Units.Where(unit => unitIds.Contains(unit.Id)).OrderBy(unit => unit.SortOrder).ToList();
@@ -28,11 +32,16 @@ public static class PathDraftImporter
             if (existing.Count != draft.Units.Count || existing.Where((unit, index) =>
                 unit.Id != draft.Units[index].Id ||
                 !draft.Units[index].Lessons.All(lesson => unit.Lessons.Any(item => item.Id == lesson.Id))).Any())
-                throw new InvalidOperationException("Existing follow-on units do not match the draft layout. No changes were made.");
+                throw new ImportConflictException("Le unità già presenti non corrispondono al pacchetto da importare.");
 
             await transaction.CommitAsync(cancellationToken);
             return false;
         }
+
+        var lessonIds = draft.Units.SelectMany(unit => unit.Lessons).Select(lesson => lesson.Id).ToHashSet();
+        if (await db.LearningUnits.AnyAsync(unit => unitIds.Contains(unit.Id), cancellationToken)
+            || await db.Lessons.AnyAsync(lesson => lessonIds.Contains(lesson.Id), cancellationToken))
+            throw new ImportConflictException("Il pacchetto contiene identificativi già presenti nel catalogo.");
 
         var lastPosition = section.Units.Select(unit => unit.SortOrder).DefaultIfEmpty().Max();
         db.LearningUnits.AddRange(draft.Units.Select((unit, index) => new LearningUnit
@@ -46,14 +55,19 @@ public static class PathDraftImporter
                 Id = lesson.Id,
                 Title = lesson.Title,
                 SortOrder = step + 1,
-                EditorialDraftJson = PilotDraftImporter.SerializeLesson(lesson)
+                EditorialDraftJson = PilotDraftImporter.SerializeLesson(lesson),
+                ReviewerNotes = lesson.ReviewNote
             }).ToList()
         }));
 
+        if (auditEntry is not null)
+            db.AdminAuditEntries.Add(auditEntry);
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return true;
     }
+
+    public sealed class ImportConflictException(string message) : InvalidOperationException(message);
 
     private static PathDraft Parse(string json)
     {

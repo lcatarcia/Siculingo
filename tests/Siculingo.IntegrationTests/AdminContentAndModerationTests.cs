@@ -35,6 +35,66 @@ public sealed class AdminContentAndModerationTests : IAsyncLifetime
         await PilotDraftImporter.PublishApprovedAsync(db, approvedJson);
     }
 
+    [Fact]
+    public async Task Admin_imports_Detti_di_Catania_as_new_drafts_without_publishing_or_overwriting()
+    {
+        var editorial = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Editorial");
+        await using var db = factory.CreateDbContext();
+        await PathDraftImporter.ImportAsync(db, await File.ReadAllTextAsync(Path.Combine(editorial, "catania-in-gioco.v1.json")));
+        const string route = "/api/v1/admin/path-drafts/detti-di-catania";
+
+        using var editor = Client();
+        using var admin = Client();
+        await RegisterAsync(editor, "editor_importazione");
+        await RegisterAsync(admin, "admin_importazione");
+        await GrantRoleViaCliAsync("editor_importazione:Editor");
+        await GrantRoleViaCliAsync("admin_importazione:Admin");
+        await LoginAsync(editor, "editor_importazione");
+        await LoginAsync(admin, "admin_importazione");
+
+        using var forbidden = await PostCsrfAsync(editor, route, new { });
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        using var withoutCsrf = await admin.PostAsync(route, null);
+        Assert.Equal(HttpStatusCode.Forbidden, withoutCsrf.StatusCode);
+        Assert.Equal(3, await db.LearningUnits.CountAsync());
+
+        using var imported = await PostCsrfAsync(admin, route, new { });
+        imported.EnsureSuccessStatusCode();
+        Assert.True((await imported.Content.ReadFromJsonAsync<ImportPathDraftsResponse>())!.Imported);
+
+        const string editorNote = "Nota aggiunta dopo la prima importazione.";
+        await db.Lessons.Where(lesson => lesson.Title == "Megghiu oggi l'ovu")
+            .ExecuteUpdateAsync(update => update.SetProperty(lesson => lesson.ReviewerNotes, editorNote));
+        using var repeated = await PostCsrfAsync(admin, route, new { });
+        repeated.EnsureSuccessStatusCode();
+        Assert.False((await repeated.Content.ReadFromJsonAsync<ImportPathDraftsResponse>())!.Imported);
+
+        var units = await db.LearningUnits.AsNoTracking().Include(unit => unit.Lessons)
+            .OrderBy(unit => unit.SortOrder).ToListAsync();
+        Assert.Equal(["6 · Parla come un catanese", "7 · Umori e disavventure", "8 · Proverbi tra casa e mercato",
+            "9 · Tempo, mare e Muntagna", "10 · Catania nella storia"], units.Skip(3).Select(unit => unit.Title));
+        Assert.Equal(editorNote, units[5].Lessons.Single(lesson => lesson.Title == "Megghiu oggi l'ovu").ReviewerNotes);
+        foreach (var unit in units.Skip(3))
+        {
+            Assert.False(unit.IsPublished);
+            Assert.Equal(2, unit.Lessons.Count);
+            foreach (var lesson in unit.Lessons)
+            {
+                Assert.False(lesson.IsPublished);
+                Assert.Null(lesson.PublishedSnapshotJson);
+                var draft = PilotDraft.ParseLesson(lesson.EditorialDraftJson!);
+                Assert.Equal(8, draft.Exercises.Count);
+                Assert.Equal(4, draft.Exercises.Select(exercise => exercise.GetType()).Distinct().Count());
+            }
+        }
+
+        using var reader = Client();
+        await RegisterAsync(reader, "studente_importazione");
+        var path = await reader.GetFromJsonAsync<LearningPathResponse>("/api/v1/learning/path");
+        Assert.Single(path!.Courses[0].Sections[0].Units);
+        Assert.Single(await db.AdminAuditEntries.Where(entry => entry.ActionType == "path.drafts.imported").ToListAsync());
+    }
+
     private async Task ReseedPilotAsync()
     {
         await using var db = factory.CreateDbContext();

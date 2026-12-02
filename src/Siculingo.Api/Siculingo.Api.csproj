@@ -5,6 +5,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Content Include="..\..\content\editorial\detti-di-catania.v1.json"
+             Link="content\editorial\detti-di-catania.v1.json"
+             CopyToOutputDirectory="PreserveNewest"
+             CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
       <PrivateAssets>all</PrivateAssets>

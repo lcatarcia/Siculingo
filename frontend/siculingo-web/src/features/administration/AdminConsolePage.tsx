@@ -11,6 +11,7 @@ import {
   ApiError,
   createLessonDraft,
   errorMessage,
+  importDettiDiCataniaDrafts,
   publishApprovedLesson,
   resolveAdminReport,
   reviewLessonDraft,
@@ -217,6 +218,21 @@ export default function AdminConsolePage({ account, onExpired }: Props) {
           : 'Bozza lezione salvata.',
       )
     } catch (err: unknown) {
+      handleApiError(err)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function handleImportDettiDiCatania() {
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const imported = await importDettiDiCataniaDrafts()
+      setNotice(imported ? 'Unità importate come bozze, non pubblicate.' : 'Le unità sono già nel catalogo. Nessuna modifica.')
+      await refreshCore()
+    } catch (err) {
       handleApiError(err)
     } finally {
       setBusy(false)
@@ -542,6 +558,11 @@ export default function AdminConsolePage({ account, onExpired }: Props) {
         <div className="admin-split-grid">
           <div className="learning-panel admin-list-panel">
             <h2>Struttura corsi e lezioni</h2>
+            {isAdmin && (
+              <button type="button" className="account-secondary" onClick={() => void handleImportDettiDiCatania()} disabled={busy}>
+                Importa Detti di Catania come bozze
+              </button>
+            )}
             {!catalog ? (
               <p role="status">Caricamento catalogo editoriale…</p>
             ) : (

@@ -246,6 +246,14 @@ export async function adminCatalog(signal?: AbortSignal): Promise<EditorialCatal
   return data
 }
 
+export async function importDettiDiCataniaDrafts(): Promise<boolean> {
+  const { data, error, response } = await client.POST('/api/v1/admin/path-drafts/detti-di-catania', {
+    headers: await csrf(),
+  })
+  if (!data) fail(response, error)
+  return data.imported
+}
+
 export async function adminLessonDetail(lessonId: string, signal?: AbortSignal): Promise<EditorialLessonDetail> {
   const { data, error, response } = await client.GET('/api/v1/admin/lessons/{lessonId}', {
     params: { path: { lessonId } },

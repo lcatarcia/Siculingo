@@ -160,9 +160,80 @@ public sealed class AdminContentAndModerationTests : IAsyncLifetime
         path = await student.GetFromJsonAsync<LearningPathResponse>("/api/v1/learning/path");
         var publishedUnits = path!.Courses[0].Sections[0].Units;
         Assert.Equal(["Saluti e presentazioni", "Catania a indizi"], publishedUnits.Select(unit => unit.Title));
-        var publishedLesson = Assert.Single(publishedUnits[1].Lessons);
-        Assert.Equal(first.Id, publishedLesson.Id);
-        Assert.Equal("locked", publishedLesson.Status);
+        Assert.Equal("locked", publishedUnits[1].Status);
+        Assert.Equal(1, publishedUnits[1].TotalLessons);
+        Assert.Empty(publishedUnits[1].Lessons);
+
+        using var locked = await PostCsrfAsync(student, $"/api/v1/learning/lessons/{first.Id}/attempts",
+            new StartLessonAttemptRequest());
+        Assert.Equal(HttpStatusCode.Forbidden, locked.StatusCode);
+
+        foreach (var lesson in pilotDraft.Lessons)
+        {
+            using var started = await PostCsrfAsync(student, $"/api/v1/learning/lessons/{lesson.Id}/attempts",
+                new StartLessonAttemptRequest());
+            started.EnsureSuccessStatusCode();
+            var attempt = await started.Content.ReadFromJsonAsync<LessonAttemptResponse>();
+            foreach (var exercise in lesson.Exercises)
+            {
+                using var answered = await PostCsrfAsync(student, $"/api/v1/learning/attempts/{attempt!.AttemptId}/answers",
+                    new SubmitExerciseAnswerRequest(exercise.Id, BuildCorrectAnswer(exercise)));
+                answered.EnsureSuccessStatusCode();
+            }
+            using var completed = await PostCsrfAsync(student, $"/api/v1/learning/attempts/{attempt!.AttemptId}/complete", new { });
+            completed.EnsureSuccessStatusCode();
+        }
+
+        path = await student.GetFromJsonAsync<LearningPathResponse>("/api/v1/learning/path");
+        publishedUnits = path!.Courses[0].Sections[0].Units;
+        Assert.Equal("completed", publishedUnits[0].Status);
+        Assert.Equal(5, publishedUnits[0].CompletedLessons);
+        Assert.Equal(pilotDraft.Lessons.Select(lesson => lesson.Id), publishedUnits[0].Lessons.Select(lesson => lesson.Id));
+        Assert.All(publishedUnits[0].Lessons, lesson => Assert.Equal("completed", lesson.Status));
+        Assert.Equal("current", publishedUnits[1].Status);
+        Assert.Equal("available", Assert.Single(publishedUnits[1].Lessons).Status);
+        using var replayed = await PostCsrfAsync(student, $"/api/v1/learning/lessons/{Lesson1Id}/attempts",
+            new StartLessonAttemptRequest());
+        replayed.EnsureSuccessStatusCode();
+        var replay = await replayed.Content.ReadFromJsonAsync<LessonAttemptResponse>();
+        Assert.True(replay!.IsPractice);
+        Assert.Equal(8, replay.TotalExercises);
+
+        using var unlocked = await PostCsrfAsync(student, $"/api/v1/learning/lessons/{first.Id}/attempts",
+            new StartLessonAttemptRequest(ReplaceActive: true));
+        unlocked.EnsureSuccessStatusCode();
+        var next = await unlocked.Content.ReadFromJsonAsync<LessonAttemptResponse>();
+        Assert.False(next!.IsPractice);
+        Assert.Equal(8, next.TotalExercises);
+    }
+
+    [Fact]
+    public async Task Voci_di_Catania_appends_a_complete_draft_sequence_after_the_previous_units()
+    {
+        var editorial = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Editorial");
+        await using var db = factory.CreateDbContext();
+        await PathDraftImporter.ImportAsync(db, await File.ReadAllTextAsync(Path.Combine(editorial, "catania-in-gioco.v1.json")));
+        var bundle = await File.ReadAllTextAsync(Path.Combine(editorial, "voci-di-catania.v1.json"));
+        Assert.True(await PathDraftImporter.ImportAsync(db, bundle));
+        Assert.False(await PathDraftImporter.ImportAsync(db, bundle));
+
+        var units = await db.LearningUnits.AsNoTracking().Include(unit => unit.Lessons)
+            .OrderBy(unit => unit.SortOrder).ToListAsync();
+        Assert.Equal(["Saluti e presentazioni", "Catania a indizi", "La sfida del quartiere",
+            "1 · Fai la spesa", "2 · Orientati nella folla", "3 · Scegli il detto giusto",
+            "4 · Riconosci le voci", "5 · Improvvisa e racconta"], units.Select(unit => unit.Title));
+        foreach (var unit in units.Skip(3))
+        {
+            Assert.False(unit.IsPublished);
+            Assert.Equal(2, unit.Lessons.Count);
+            foreach (var lesson in unit.Lessons)
+            {
+                Assert.Null(lesson.PublishedSnapshotJson);
+                var draft = PilotDraft.ParseLesson(lesson.EditorialDraftJson!);
+                Assert.Equal(8, draft.Exercises.Count);
+                Assert.Equal(4, draft.Exercises.Select(exercise => exercise.GetType()).Distinct().Count());
+            }
+        }
     }
 
     [Fact]
@@ -266,6 +337,165 @@ public sealed class AdminContentAndModerationTests : IAsyncLifetime
         using var publishedDetail = await adminClient.GetAsync($"/api/v1/admin/lessons/{createdLesson.Id}");
         publishedDetail.EnsureSuccessStatusCode();
         Assert.True((await publishedDetail.Content.ReadFromJsonAsync<EditorialLessonDetailResponse>())!.Metadata.IsPublished);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Published_pronunciation_steps_resume_in_order_and_use_configured_grading(bool experimental)
+    {
+        var audioDirectory = Directory.CreateTempSubdirectory("siculingo-reference-");
+        try
+        {
+            await VerifyPronunciationWithReferenceAudio(audioDirectory.FullName, experimental);
+        }
+        finally
+        {
+            audioDirectory.Delete(recursive: true);
+        }
+    }
+
+    private async Task VerifyPronunciationWithReferenceAudio(string audioDirectory, bool experimental)
+    {
+        byte[] referenceBytes = [73, 68, 51, 4, 0, 0, 0, 0, 0, 0];
+        await File.WriteAllBytesAsync(Path.Combine(audioDirectory, "CAT-02.mp3"), referenceBytes);
+        static double[][] CreateFeatures(double scale) => Enumerable.Range(0, 8)
+            .Select(i => Enumerable.Repeat(i % 2 == 0 ? scale : -scale, 12).ToArray()).ToArray();
+        var featurePath = Path.Combine(audioDirectory, "features.json");
+        await File.WriteAllTextAsync(featurePath, System.Text.Json.JsonSerializer.Serialize(
+            Enumerable.Range(1, 12).ToDictionary(i => $"CAT-{i:00}", i => CreateFeatures(i))));
+        await using var audioFactory = new DatabaseApiFactory(clock,
+            extraConfiguration: new Dictionary<string, string?> {
+                ["Pronunciation:ReferenceDirectory"] = audioDirectory,
+                ["Pronunciation:FeatureFile"] = featurePath,
+                ["Pronunciation:ExperimentalScoringEnabled"] = experimental.ToString(),
+                ["Hearts:ConsumptionEnabled"] = "true"
+            },
+            existingConnectionString: factory.ConnectionString);
+        var files = new[] { "01-saluti-in-giro.json", "02-presentazioni.json", "03-reazioni.json" };
+        var drafts = await Task.WhenAll(files.Select(file =>
+            File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Editorial", file))));
+        foreach (var draft in drafts.Select(PilotDraft.ParseLesson))
+        {
+            Assert.Equal(12, draft.Exercises.Count);
+            Assert.Equal(new[] { 2, 5, 8, 10 }, draft.Exercises
+                .Select((exercise, index) => (exercise, index))
+                .Where(item => item.exercise is PronunciationDraft).Select(item => item.index));
+        }
+
+        using var admin = Client(audioFactory);
+        using var student = Client(audioFactory);
+        using var anonymous = Client(audioFactory);
+        await RegisterAsync(admin, "admin_pronuncia");
+        await GrantRoleViaCliAsync("admin_pronuncia:Admin");
+        await LoginAsync(admin, "admin_pronuncia");
+        await RegisterAsync(student, "alunno_pronuncia");
+        var adminUrl = $"/api/v1/admin/lessons/{Lesson1Id}";
+        using var saved = await PostCsrfAsync(admin, $"{adminUrl}/draft", new SaveLessonDraftRequest(drafts[0], "", ""));
+        saved.EnsureSuccessStatusCode();
+        using var approved = await PostCsrfAsync(admin, $"{adminUrl}/review", new ReviewLessonRequest(true, "Approvato per la prova"));
+        approved.EnsureSuccessStatusCode();
+        using var published = await PostCsrfAsync(admin, $"{adminUrl}/publish", new { });
+        published.EnsureSuccessStatusCode();
+
+        using var started = await PostCsrfAsync(student, $"/api/v1/learning/lessons/{Lesson1Id}/attempts", new StartLessonAttemptRequest());
+        started.EnsureSuccessStatusCode();
+        var attempt = (await started.Content.ReadFromJsonAsync<LessonAttemptResponse>())!;
+        var draftLesson = PilotDraft.ParseLesson(drafts[0]);
+        var attemptUrl = $"/api/v1/learning/attempts/{attempt.AttemptId}";
+        var oralStep = Assert.IsType<StudentPronunciationExercise>(attempt.Exercises[2]);
+        Assert.Equal("Talè!", oralStep.Phrase);
+        Assert.Equal(experimental, oralStep.ExperimentalScoring);
+        Assert.False((await started.Content.ReadAsStringAsync()).Contains("correctOptionIndex", StringComparison.OrdinalIgnoreCase));
+        var referenceUrl = $"{attemptUrl}/exercises/{attempt.Exercises[5].Id}/reference-audio";
+        using var notSignedIn = await anonymous.GetAsync(referenceUrl);
+        Assert.Equal(HttpStatusCode.Unauthorized, notSignedIn.StatusCode);
+        using var notAnswered = await student.GetAsync(referenceUrl);
+        Assert.Equal(HttpStatusCode.NotFound, notAnswered.StatusCode);
+
+        async Task<ExerciseSubmissionResponse> Submit(string id, SubmittedExerciseAnswer answer)
+        {
+            using var response = await PostCsrfAsync(student, $"{attemptUrl}/answers", new SubmitExerciseAnswerRequest(id, answer));
+            response.EnsureSuccessStatusCode();
+            return (await response.Content.ReadFromJsonAsync<ExerciseSubmissionResponse>())!;
+        }
+
+        using var tooEarly = await PostCsrfAsync(student, $"{attemptUrl}/answers",
+            new SubmitExerciseAnswerRequest(oralStep.Id, new PronunciationOralSubmission()));
+        Assert.Equal(HttpStatusCode.Conflict, tooEarly.StatusCode);
+
+        ExerciseSubmissionResponse? oral = null;
+        foreach (var exercise in draftLesson.Exercises)
+        {
+            if (exercise is not PronunciationDraft pronunciation)
+            {
+                await Submit(exercise.Id, BuildCorrectAnswer(exercise));
+                continue;
+            }
+            if (oral is null)
+            {
+                using var invalid = await PostCsrfAsync(student, $"{attemptUrl}/answers",
+                    new SubmitExerciseAnswerRequest(exercise.Id, new PronunciationWrittenSubmission(-1)));
+                Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+                if (experimental)
+                {
+                    using var uncertain = await PostCsrfAsync(student, $"{attemptUrl}/answers",
+                        new SubmitExerciseAnswerRequest(exercise.Id, new PronunciationOralSubmission(CreateFeatures(20))));
+                    Assert.Equal(HttpStatusCode.UnprocessableEntity, uncertain.StatusCode);
+                    var unchanged = (await student.GetFromJsonAsync<LessonAttemptResponse>(attemptUrl))!;
+                    Assert.Equal(2, unchanged.CurrentStepIndex);
+                    Assert.Equal(attempt.Hearts.CurrentHearts, unchanged.Hearts.CurrentHearts);
+                }
+                var matching = new PronunciationOralSubmission(experimental ? CreateFeatures(1) : null);
+                oral = await Submit(exercise.Id, matching);
+                bool? expected = experimental ? true : null;
+                Assert.Equal(expected, oral.IsCorrect);
+                Assert.False(oral.HeartConsumed);
+                var resumed = (await student.GetFromJsonAsync<LessonAttemptResponse>(attemptUrl))!;
+                Assert.Equal(3, resumed.CurrentStepIndex);
+                Assert.Equal(expected, resumed.RecordedAnswers[2].IsCorrect);
+                Assert.Equal(expected, (await Submit(exercise.Id, matching)).IsCorrect);
+            }
+            else if (exercise.Id == attempt.Exercises[5].Id)
+            {
+                SubmittedExerciseAnswer wrong = experimental
+                    ? new PronunciationOralSubmission(CreateFeatures(1))
+                    : new PronunciationWrittenSubmission((pronunciation.CorrectOptionIndex + 1) % pronunciation.WrittenOptions.Count);
+                var incorrect = await Submit(exercise.Id, wrong);
+                Assert.False(incorrect.IsCorrect);
+                Assert.True(incorrect.HeartConsumed);
+                Assert.False((await Submit(exercise.Id, wrong)).HeartConsumed);
+                using var foreignAttempt = await admin.GetAsync(referenceUrl);
+                Assert.Equal(HttpStatusCode.NotFound, foreignAttempt.StatusCode);
+                using var audioRequest = new HttpRequestMessage(HttpMethod.Get, referenceUrl);
+                audioRequest.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 2);
+                using var audio = await student.SendAsync(audioRequest);
+                Assert.Equal(HttpStatusCode.PartialContent, audio.StatusCode);
+                Assert.Equal("audio/mpeg", audio.Content.Headers.ContentType?.MediaType);
+                Assert.True(audio.Headers.CacheControl?.NoStore);
+                Assert.Equal(referenceBytes[..3], await audio.Content.ReadAsByteArrayAsync());
+            }
+            else
+            {
+                var written = await Submit(exercise.Id, new PronunciationWrittenSubmission(pronunciation.CorrectOptionIndex));
+                Assert.True(written.IsCorrect);
+            }
+        }
+        using var finished = await PostCsrfAsync(student, $"{attemptUrl}/complete", new { });
+        finished.EnsureSuccessStatusCode();
+        var completion = (await finished.Content.ReadFromJsonAsync<LessonCompletionResponse>())!;
+        Assert.Equal(12, completion.TotalExercises);
+        Assert.Equal(experimental ? 12 : 11, completion.GradedAnswers);
+        Assert.Equal(experimental ? 11 : 10, completion.CorrectAnswers);
+        Assert.Equal(experimental ? 92 : 91, completion.AccuracyPercent);
+        Assert.Contains(completion.Rewards.XpBreakdown, reward =>
+            reward.Amount == (experimental ? 22 : 20) && reward.EventCode == "correctExercises");
+        await using var db = factory.CreateDbContext();
+        var storedPayload = await db.LessonAttemptAnswers.Where(answer =>
+            answer.LessonAttemptId == attempt.AttemptId && answer.ExerciseId == oralStep.Id)
+            .Select(answer => answer.SubmittedPayloadJson).SingleAsync();
+        var stored = System.Text.Json.JsonSerializer.Deserialize<SubmittedExerciseAnswer>(storedPayload, PilotDraft.JsonOptions);
+        Assert.Null(Assert.IsType<PronunciationOralSubmission>(stored).Features);
     }
 
     [Fact]
@@ -482,7 +712,7 @@ public sealed class AdminContentAndModerationTests : IAsyncLifetime
         _ => throw new InvalidOperationException("Unsupported exercise draft")
     };
 
-    private HttpClient Client() => factory.CreateClient(new WebApplicationFactoryClientOptions
+    private HttpClient Client(DatabaseApiFactory? clientFactory = null) => (clientFactory ?? factory).CreateClient(new WebApplicationFactoryClientOptions
     {
         BaseAddress = new Uri("https://localhost"),
         AllowAutoRedirect = false,

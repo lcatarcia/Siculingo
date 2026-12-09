@@ -29,7 +29,7 @@ public sealed class LessonAttemptAnswer
     public int StepIndex { get; set; }
     public required string ExerciseId { get; set; }
     public required string SubmittedPayloadJson { get; set; }
-    public bool IsCorrect { get; set; }
+    public bool? IsCorrect { get; set; }
     public required string Explanation { get; set; }
     public required string ExpectedDisplayAnswer { get; set; }
     public DateTimeOffset AnsweredAtUtc { get; set; }

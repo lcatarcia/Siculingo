@@ -6,6 +6,7 @@ using Siculingo.Api.Features.Accounts;
 using Siculingo.Api.Features.Administration;
 using Siculingo.Api.Features.Gamification;
 using Siculingo.Api.Features.Learning;
+using Siculingo.Api.Features.Notifications;
 using Siculingo.Api.Features.Social;
 using Siculingo.Infrastructure.Editorial;
 
@@ -14,11 +15,13 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddOpenApi();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<PronunciationScoring>();
 builder.Services.Configure<HeartsOptions>(builder.Configuration.GetSection(HeartsOptions.SectionName));
 builder.Services.Configure<LegalOptions>(builder.Configuration.GetSection(LegalOptions.SectionName));
 builder.Services.AddProductionHosting(builder.Configuration);
 builder.Services.AddPersistence(builder.Configuration);
 builder.Services.AddAccounts(builder.Environment);
+builder.Services.AddStudyReminders(builder.Configuration);
 
 var app = builder.Build();
 
@@ -59,6 +62,7 @@ app.MapLearningPath();
 app.MapLessonAttempts();
 app.MapGamification();
 app.MapSocial();
+app.MapStudyReminders();
 app.MapAdministration();
 app.MapSpaFallbackIfPresent();
 app.Run();

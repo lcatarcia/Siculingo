@@ -142,6 +142,7 @@ public static class ProductMetricsEndpoint
 
         // Aggregate exercise accuracy + linguistic report correlation (no user identifiers exposed)
         var rawAnswerStats = await db.LessonAttemptAnswers.AsNoTracking()
+            .Where(answer => answer.IsCorrect != null)
             .Where(ans => ans.AnsweredAtUtc >= windowStartUtc)
             .Join(
                 db.LessonAttempts.AsNoTracking(),
@@ -154,7 +155,7 @@ public static class ProductMetricsEndpoint
                 g.Key.LessonId,
                 g.Key.ExerciseId,
                 TotalAnswers = g.Count(),
-                CorrectAnswers = g.Count(x => x.IsCorrect)
+                CorrectAnswers = g.Count(x => x.IsCorrect == true)
             })
             .ToListAsync(cancellationToken);
 

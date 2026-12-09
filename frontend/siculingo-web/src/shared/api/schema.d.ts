@@ -256,6 +256,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/learning/attempts/{attemptId}/exercises/{exerciseId}/reference-audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetPronunciationReferenceAudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/learning/lessons/{lessonId}/attempts": {
         parameters: {
             query?: never;
@@ -586,6 +602,22 @@ export interface paths {
         get: operations["GetWeeklyLeaderboard"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/study": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetStudyReminderSettings"];
+        put?: never;
+        post: operations["SetStudyReminderSettings"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1184,7 +1216,7 @@ export interface components {
             /** Format: int32 */
             openReportsCount: number | string;
         };
-        ExerciseDraft: components["schemas"]["ExerciseDraftChoiceDraft"] | components["schemas"]["ExerciseDraftMatchingDraft"] | components["schemas"]["ExerciseDraftTranslationDraft"] | components["schemas"]["ExerciseDraftFillBlankDraft"];
+        ExerciseDraft: components["schemas"]["ExerciseDraftChoiceDraft"] | components["schemas"]["ExerciseDraftMatchingDraft"] | components["schemas"]["ExerciseDraftTranslationDraft"] | components["schemas"]["ExerciseDraftFillBlankDraft"] | components["schemas"]["ExerciseDraftPronunciationDraft"];
         ExerciseDraftChoiceDraft: {
             /** @enum {string} */
             kind?: "choice";
@@ -1214,6 +1246,17 @@ export interface components {
             prompt: string;
             explanation: string;
         };
+        ExerciseDraftPronunciationDraft: {
+            /** @enum {string} */
+            kind?: "pronunciation";
+            phrase: string;
+            writtenOptions: string[];
+            /** Format: int32 */
+            correctOptionIndex: number | string;
+            id: string;
+            prompt: string;
+            explanation: string;
+        };
         ExerciseDraftTranslationDraft: {
             /** @enum {string} */
             kind?: "guidedTranslation";
@@ -1229,7 +1272,7 @@ export interface components {
             exerciseId: string;
             /** Format: int32 */
             stepIndex: number | string;
-            isCorrect: boolean;
+            isCorrect: null | boolean;
             explanation: string;
             expectedDisplayAnswer: string;
             /** Format: int32 */
@@ -1433,7 +1476,9 @@ export interface components {
             /** Format: int32 */
             totalExercises: number | string;
             /** Format: int32 */
-            accuracyPercent: number | string;
+            gradedAnswers: number | string;
+            /** Format: int32 */
+            accuracyPercent: null | number | string;
             /** Format: date-time */
             completedAtUtc: string;
             /** Format: uuid */
@@ -1650,7 +1695,7 @@ export interface components {
             /** Format: int32 */
             stepIndex: number | string;
             exerciseId: string;
-            isCorrect: boolean;
+            isCorrect: null | boolean;
             explanation: string;
             expectedDisplayAnswer: string;
         };
@@ -1703,6 +1748,10 @@ export interface components {
             /** Format: uuid */
             targetUserId: string;
         };
+        SetStudyReminderRequest: {
+            preferences: null | components["schemas"]["StudyReminderPreferences"];
+            subscription: null | components["schemas"]["StudyPushSubscription"];
+        };
         SetUserSuspensionRequest: {
             suspend: boolean;
             reason: null | string;
@@ -1723,7 +1772,7 @@ export interface components {
             /** @default false */
             replaceActive: boolean;
         };
-        StudentExerciseDto: components["schemas"]["StudentExerciseDtoStudentChoiceExercise"] | components["schemas"]["StudentExerciseDtoStudentMatchingExercise"] | components["schemas"]["StudentExerciseDtoStudentGuidedTranslationExercise"] | components["schemas"]["StudentExerciseDtoStudentFillBlankExercise"];
+        StudentExerciseDto: components["schemas"]["StudentExerciseDtoStudentChoiceExercise"] | components["schemas"]["StudentExerciseDtoStudentMatchingExercise"] | components["schemas"]["StudentExerciseDtoStudentGuidedTranslationExercise"] | components["schemas"]["StudentExerciseDtoStudentFillBlankExercise"] | components["schemas"]["StudentExerciseDtoStudentPronunciationExercise"];
         StudentExerciseDtoStudentChoiceExercise: {
             /** @enum {string} */
             kind?: "choice";
@@ -1754,6 +1803,33 @@ export interface components {
             id: string;
             prompt: string;
         };
+        StudentExerciseDtoStudentPronunciationExercise: {
+            /** @enum {string} */
+            kind?: "pronunciation";
+            phrase: string;
+            writtenOptions: string[];
+            experimentalScoring: boolean;
+            id: string;
+            prompt: string;
+        };
+        StudyPushSubscription: {
+            endpoint: null | string;
+            p256dh: null | string;
+            auth: null | string;
+        };
+        StudyReminderPreferences: {
+            enabled: boolean;
+            midday: boolean;
+            evening: boolean;
+            streak: boolean;
+            practice: boolean;
+        };
+        StudyReminderSettings: {
+            available: boolean;
+            subscribed: boolean;
+            preferences: components["schemas"]["StudyReminderPreferences"];
+            vapidPublicKey: null | string;
+        };
         SubmitExerciseAnswerRequest: {
             exerciseId: string;
             answer: components["schemas"]["SubmittedExerciseAnswer"];
@@ -1761,7 +1837,7 @@ export interface components {
         SubmitReviewRequest: {
             note?: null | string;
         };
-        SubmittedExerciseAnswer: components["schemas"]["SubmittedExerciseAnswerChoiceAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerMatchingAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerGuidedTranslationAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerFillBlankAnswerSubmission"];
+        SubmittedExerciseAnswer: components["schemas"]["SubmittedExerciseAnswerChoiceAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerMatchingAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerGuidedTranslationAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerFillBlankAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerPronunciationOralSubmission"] | components["schemas"]["SubmittedExerciseAnswerPronunciationWrittenSubmission"];
         SubmittedExerciseAnswerChoiceAnswerSubmission: {
             /** @enum {string} */
             kind?: "choice";
@@ -1784,6 +1860,17 @@ export interface components {
             kind?: "matching";
             pairs: components["schemas"]["MatchingPairInput"][];
         };
+        SubmittedExerciseAnswerPronunciationOralSubmission: {
+            /** @enum {string} */
+            kind?: "pronunciationOral";
+            features?: null | (number | string)[][];
+        };
+        SubmittedExerciseAnswerPronunciationWrittenSubmission: {
+            /** @enum {string} */
+            kind?: "pronunciationWritten";
+            /** Format: int32 */
+            selectedOptionIndex: number | string;
+        };
         SystemStatusResponse: {
             service: string;
             apiVersion: string;
@@ -1793,6 +1880,11 @@ export interface components {
             id: string;
             title: string;
             lessons: components["schemas"]["LessonPath"][];
+            status: string;
+            /** Format: int32 */
+            completedLessons: number | string;
+            /** Format: int32 */
+            totalLessons: number | string;
         };
         UnlockedAchievementDto: {
             code: string;
@@ -2461,6 +2553,52 @@ export interface operations {
             };
         };
     };
+    GetPronunciationReferenceAudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+                exerciseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Partial Content */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     StartLessonAttempt: {
         parameters: {
             query?: never;
@@ -2703,6 +2841,15 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3497,6 +3644,104 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetStudyReminderSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyReminderSettings"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetStudyReminderSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetStudyReminderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StudyReminderSettings"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

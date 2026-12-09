@@ -35,11 +35,8 @@ public static partial class AccountEndpoints
             .RequireRateLimiting("credentials").ProducesProblem(401).ProducesProblem(403).ProducesProblem(429);
         group.MapPost("/recover", Recover).WithName("RecoverAccount")
             .RequireRateLimiting("credentials").ProducesProblem(400).ProducesProblem(403).ProducesProblem(429);
-        group.MapPost("/logout", async (SignInManager<ApplicationUser> signIn) =>
-        {
-            await signIn.SignOutAsync();
-            return TypedResults.NoContent();
-        }).RequireAuthorization().WithName("LogoutAccount").ProducesProblem(401).ProducesProblem(403);
+        group.MapPost("/logout", Logout).RequireAuthorization()
+            .WithName("LogoutAccount").ProducesProblem(401).ProducesProblem(403);
         group.MapPost("/logout-all", LogoutAll).RequireAuthorization()
             .WithName("LogoutAllDevices").ProducesProblem(401).ProducesProblem(403).ProducesProblem(409);
         group.MapPost("/profile", UpdateProfile).RequireAuthorization()
@@ -158,6 +155,24 @@ public static partial class AccountEndpoints
         await transaction.CommitAsync();
         await signIn.SignOutAsync();
         return TypedResults.Ok(new RecoveryResponse(await ToResponseAsync(user, users), newCode));
+    }
+
+    private static async Task<Results<NoContent, UnauthorizedHttpResult>> Logout(
+        HttpContext context, UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn,
+        SiculingoDbContext db, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(users.GetUserId(context.User), out var userId))
+            return TypedResults.Unauthorized();
+        await using var transaction = await SqlConcurrencyLock.BeginUserTransactionAsync(db, userId, cancellationToken);
+        var reminder = await db.StudyReminders.SingleOrDefaultAsync(x => x.UserId == userId && x.EndpointHash != null, cancellationToken);
+        if (reminder is not null)
+        {
+            reminder.Disconnect();
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        await transaction.CommitAsync(cancellationToken);
+        await signIn.SignOutAsync();
+        return TypedResults.NoContent();
     }
 
     private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>> LogoutAll(

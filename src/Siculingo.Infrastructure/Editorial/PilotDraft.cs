@@ -67,6 +67,7 @@ public sealed record PilotLessonDraft(Guid Id, string Title, string Objective, s
 [JsonDerivedType(typeof(MatchingDraft), "matching")]
 [JsonDerivedType(typeof(TranslationDraft), "guidedTranslation")]
 [JsonDerivedType(typeof(FillBlankDraft), "fillBlank")]
+[JsonDerivedType(typeof(PronunciationDraft), "pronunciation")]
 public abstract record ExerciseDraft(string Id, string Prompt, string Explanation)
 {
     internal abstract bool IsValid();
@@ -111,4 +112,10 @@ public sealed record FillBlankDraft(string Id, string Prompt, string Explanation
 {
     internal override bool IsValid() => PilotDraft.ValidText(TextWithGap)
         && TextWithGap.Split("___").Length == 2 && ValidOptions(Options, CorrectOptionIndex);
+}
+
+public sealed record PronunciationDraft(string Id, string Prompt, string Explanation, string Phrase,
+    List<string> WrittenOptions, int CorrectOptionIndex) : ExerciseDraft(Id, Prompt, Explanation)
+{
+    internal override bool IsValid() => PilotDraft.ValidText(Phrase) && ValidOptions(WrittenOptions, CorrectOptionIndex);
 }

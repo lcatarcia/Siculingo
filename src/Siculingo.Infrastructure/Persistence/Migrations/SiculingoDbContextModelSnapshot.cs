@@ -555,6 +555,77 @@ namespace Siculingo.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Siculingo.Domain.Gamification.StudyReminder", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AuthSecret")
+                        .HasMaxLength(22)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(22)");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Endpoint")
+                        .HasMaxLength(2048)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(2048)");
+
+                    b.Property<string>("EndpointHash")
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<bool>("Evening")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastAttemptKind")
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<DateTimeOffset?>("LastAttemptUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<bool>("Midday")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Practice")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset?>("PreviousAttemptUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("PublicKey")
+                        .HasMaxLength(87)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(87)");
+
+                    b.Property<string>("SecurityStamp")
+                        .HasMaxLength(128)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(128)");
+
+                    b.Property<bool>("Streak")
+                        .HasColumnType("bit");
+
+                    b.HasKey("UserId");
+
+                    b.HasIndex("EndpointHash")
+                        .IsUnique()
+                        .HasFilter("[EndpointHash] IS NOT NULL");
+
+                    b.HasIndex("LastAttemptUtc")
+                        .HasFilter("[EndpointHash] IS NOT NULL AND [Enabled] = 1");
+
+                    b.ToTable("StudyReminders", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StudyReminders_Preferences", "([Midday] = 1 OR [Evening] = 1) AND ([Streak] = 1 OR [Practice] = 1)");
+                        });
+                });
+
             modelBuilder.Entity("Siculingo.Domain.Gamification.UserAchievement", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -1010,7 +1081,7 @@ namespace Siculingo.Infrastructure.Persistence.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
-                    b.Property<bool>("IsCorrect")
+                    b.Property<bool?>("IsCorrect")
                         .HasColumnType("bit");
 
                     b.Property<Guid>("LessonAttemptId")
@@ -1412,6 +1483,15 @@ namespace Siculingo.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("TargetUserId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Siculingo.Domain.Gamification.StudyReminder", b =>
+                {
+                    b.HasOne("Siculingo.Infrastructure.Accounts.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("Siculingo.Domain.Gamification.StudyReminder", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Siculingo.Domain.Gamification.UserAchievement", b =>

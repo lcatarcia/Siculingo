@@ -15,6 +15,8 @@ export type MissionsOverview = components['schemas']['MissionsOverviewResponse']
 export type MissionProgressItem = components['schemas']['MissionStatusItemDto']
 export type AchievementsCatalog = components['schemas']['AchievementsCatalogResponse']
 export type PrivacySettings = components['schemas']['PrivacySettingsResponse']
+export type StudyReminderSettings = components['schemas']['StudyReminderSettings']
+type StudyReminderRequest = components['schemas']['SetStudyReminderRequest']
 export type SocialOverview = components['schemas']['SocialOverviewResponse']
 export type FriendSummary = components['schemas']['FriendSummaryDto']
 export type FriendRequestItem = components['schemas']['FriendRequestItemDto']
@@ -65,6 +67,18 @@ async function csrf() {
 export async function currentAccount(signal: AbortSignal): Promise<Account | null> {
   const { data, error, response } = await client.GET('/api/v1/auth/me', { signal, cache: 'no-store' })
   if (response.status === 401) return null
+  if (!data) fail(response, error)
+  return data
+}
+
+export async function getStudyReminderSettings(signal: AbortSignal): Promise<StudyReminderSettings> {
+  const { data, error, response } = await client.GET('/api/v1/notifications/study', { signal, cache: 'no-store' })
+  if (!data) fail(response, error)
+  return data
+}
+
+export async function saveStudyReminderSettings(body: StudyReminderRequest): Promise<StudyReminderSettings> {
+  const { data, error, response } = await client.POST('/api/v1/notifications/study', { body, headers: await csrf() })
   if (!data) fail(response, error)
   return data
 }

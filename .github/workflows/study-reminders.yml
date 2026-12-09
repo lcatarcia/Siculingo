@@ -1,0 +1,42 @@
+name: Dispatch opted-in study reminders
+
+on:
+  schedule:
+    - cron: '17 13,19 * * *'
+      timezone: 'Europe/Rome'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: study-reminders
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: github.repository == 'lcatarcia/Siculingo' && vars.STUDY_PUSH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Dispatch bounded batches
+        shell: pwsh
+        env:
+          STUDY_PUSH_URL: ${{ vars.STUDY_PUSH_URL }}
+          STUDY_PUSH_TOKEN: ${{ secrets.STUDY_PUSH_DISPATCH_TOKEN }}
+        run: |
+          $baseUrl = [uri]$env:STUDY_PUSH_URL
+          if (!$baseUrl.IsAbsoluteUri -or $baseUrl.Scheme -ne 'https' -or !$env:STUDY_PUSH_TOKEN) {
+            throw 'Set the HTTPS target and the reminder dispatch secret before enabling the workflow.'
+          }
+          $dispatch = [uri]::new($baseUrl, '/api/v1/notifications/dispatch')
+          $failed = 0
+          for ($batch = 0; $batch -lt 5; $batch++) {
+            $result = Invoke-RestMethod -Method Post -Uri $dispatch -MaximumRedirection 0 -TimeoutSec 180 `
+              -Authentication Bearer -Token (ConvertTo-SecureString $env:STUDY_PUSH_TOKEN -AsPlainText -Force)
+            Write-Host "sent=$($result.sent) expired=$($result.expired) failed=$($result.failed)"
+            $failed += $result.failed
+            if (!$result.more) { break }
+          }
+          if ($failed -gt 0 -or $result.more) {
+            throw 'Some reminder deliveries failed or the batch limit was reached. Check the dispatch summary.'
+          }

@@ -10,6 +10,7 @@ import {
   type Account,
   type PrivacySettings,
 } from '../../shared/api/accounts'
+import StudyReminderSettings from './StudyReminderSettings'
 
 export default function SettingsPage({
   account,
@@ -156,6 +157,7 @@ export default function SettingsPage({
   return <div className="settings-page">
     <button className="account-secondary" onClick={onBack} disabled={busy}>← Torna al percorso</button>
     <header className="learning-heading"><span className="account-eyebrow">IL TUO ACCOUNT</span><h1>Come ti va di apparire?</h1><p>Un nome per salutarti. Una password per tenere al sicuro il tuo viaggio.</p></header>
+    <StudyReminderSettings busy={busy} onExpired={onExpired} />
     <section className="account-form-card" aria-labelledby="profile-title">
       <h2 id="profile-title">Il tuo profilo</h2>
       <p>Per accedere usa sempre <strong className="settings-username">{account.username}</strong>. Il nome visualizzato non cambia lo username e non deve essere unico.</p>

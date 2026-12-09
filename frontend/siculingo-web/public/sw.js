@@ -25,6 +25,35 @@ self.addEventListener('activate', event => {
   )
 })
 
+self.addEventListener('push', event => {
+  const kind = event.data?.text()
+  const body = kind === 'streak'
+    ? 'Una tappa oggi per tenere viva la tua serie. Ti aspetta Ficodì!'
+    : kind === 'study'
+      ? 'Hai qualche minuto? Fai una tappa con Ficodì.'
+      : kind === 'practice'
+        ? 'Ti va un ripasso? Bastano pochi minuti per ritrovare il ritmo.'
+        : null
+  if (!body) return
+  event.waitUntil(self.registration.showNotification('Siculingo', {
+    body,
+    icon: '/assets/pwa/icon-192.png',
+    tag: 'siculingo-study',
+    silent: true,
+  }))
+})
+
+self.addEventListener('notificationclick', event => {
+  if (event.notification.tag !== 'siculingo-study') return
+  event.notification.close()
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    const app = windows.find(client => new URL(client.url).origin === self.location.origin)
+    if (app) await app.focus()
+    else await self.clients.openWindow('/')
+  })())
+})
+
 self.addEventListener('fetch', event => {
   const { request } = event
   if (request.method !== 'GET') return

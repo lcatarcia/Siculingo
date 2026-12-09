@@ -329,7 +329,8 @@ public static class GamificationEndpoints
                     {
                         CompletedAtUtc = item.CompletedAtUtc!.Value,
                         item.ExerciseCount,
-                        CorrectCount = item.Answers.Count(answer => answer.IsCorrect),
+                        CorrectCount = item.Answers.Count(answer => answer.IsCorrect == true),
+                        GradedCount = item.Answers.Count(answer => answer.IsCorrect != null),
                         TotalAnswers = item.Answers.Count
                     })
                     .ToListAsync(cancellationToken);
@@ -346,7 +347,7 @@ public static class GamificationEndpoints
                         continue;
 
                     completionsWeek += 1;
-                    if (att.ExerciseCount > 0 && att.TotalAnswers == att.ExerciseCount && att.CorrectCount == att.ExerciseCount)
+                    if (att.GradedCount > 0 && att.TotalAnswers == att.ExerciseCount && att.CorrectCount == att.GradedCount)
                         perfectWeek += 1;
                     if (localDate == todayLocal)
                     {

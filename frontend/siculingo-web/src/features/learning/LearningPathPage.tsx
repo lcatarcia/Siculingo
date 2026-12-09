@@ -61,6 +61,7 @@ export default function LearningPathPage({
   const [activeRunner, setActiveRunner] = useState<LessonAttempt | null>(null)
   const [launchingId, setLaunchingId] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
+  const [expandedCompletedUnits, setExpandedCompletedUnits] = useState<ReadonlySet<string>>(() => new Set())
   const [replacePrompt, setReplacePrompt] = useState<{
     targetLessonId: string | null
     targetTitle: string
@@ -236,6 +237,7 @@ export default function LearningPathPage({
     )
   }
 
+
   const outOfHearts =
     state.kind === 'ready' &&
     state.summary.hearts.consumptionEnabled &&
@@ -400,22 +402,48 @@ export default function LearningPathPage({
                   <h3>{section.title}</h3>
                   {section.units.length === 0 && <p>Le unità non sono ancora pubblicate.</p>}
                   {section.units.map(unit => {
-                    const completedInUnit = unit.lessons.filter(item => item.status === 'completed').length
+                    const canCollapse = unit.status === 'completed' && unit.lessons.length > 0
+                    const isExpanded = !canCollapse || expandedCompletedUnits.has(unit.id)
+                    const lessonsId = `learning-unit-lessons-${unit.id}`
                     return (
                       <section className="learning-unit" key={unit.id}>
                         <div className="learning-unit-header">
                           <div>
                             <h4>{unit.title}</h4>
                             <p className="learning-stage-note">
-                              Tocca la prossima tappa disponibile per iniziare o ripassare una lezione completata.
+                              {unit.status === 'locked'
+                                ? 'Completa le tappe precedenti per sbloccare questa unità.'
+                                : unit.status === 'completed'
+                                  ? isExpanded ? 'Unità completata! Tocca una tappa per rifarla.' : 'Unità completata.'
+                                  : unit.status === 'current'
+                                    ? 'Continua dalla prossima tappa o rifanne una già completata.'
+                                    : 'Le lezioni non sono ancora pubblicate.'}
                             </p>
                           </div>
-                          <span className="learning-unit-badge">
-                            {completedInUnit} / {unit.lessons.length} completate
-                          </span>
+                          <div className="learning-unit-actions">
+                            <span className="learning-unit-badge">
+                              {unit.completedLessons} / {unit.totalLessons} completate
+                            </span>
+                            {canCollapse && (
+                              <button
+                                type="button"
+                                className="account-secondary"
+                                aria-expanded={isExpanded}
+                                aria-controls={lessonsId}
+                                aria-label={`${isExpanded ? 'Nascondi tappe' : 'Mostra tappe'}: ${unit.title}`}
+                                onClick={() => setExpandedCompletedUnits(previous => {
+                                  const next = new Set(previous)
+                                  if (next.has(unit.id)) next.delete(unit.id)
+                                  else next.add(unit.id)
+                                  return next
+                                })}
+                              >
+                                {isExpanded ? 'Nascondi tappe' : 'Mostra tappe'}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        {unit.lessons.length === 0 && <p>Le lezioni non sono ancora pubblicate.</p>}
-                        <ol className="learning-nodes">
+                        {unit.lessons.length > 0 && <ol id={lessonsId} className="learning-nodes" hidden={!isExpanded}>
                           {unit.lessons.map((lesson, index) => {
                             const isLocked = lesson.status === 'locked'
                             const isCompleted = lesson.status === 'completed'
@@ -449,7 +477,7 @@ export default function LearningPathPage({
                               </li>
                             )
                           })}
-                        </ol>
+                        </ol>}
                       </section>
                     )
                   })}

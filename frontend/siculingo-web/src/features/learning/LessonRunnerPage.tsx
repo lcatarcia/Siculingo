@@ -13,6 +13,7 @@ import {
   type StudentExercise,
   type SubmittedAnswer,
 } from '../../shared/api/accounts'
+import PronunciationPractice from './PronunciationPractice'
 import type { LessonSounds } from './lessonSounds'
 
 function toNumber(value: number | string): number {
@@ -54,6 +55,11 @@ export default function LessonRunnerPage({
 
   // Choice / FillBlank selection
   const [selectedOption, setSelectedOption] = useState<number | null>(null)
+  const [writtenPronunciation, setWrittenPronunciation] = useState(false)
+  const [recording, setRecording] = useState<{ features?: number[][] } | null>(null)
+  const [oralRetry, setOralRetry] = useState<string | null>(null)
+  const [referenceRequested, setReferenceRequested] = useState(false)
+  const [referenceUnavailable, setReferenceUnavailable] = useState(false)
   // GuidedTranslation selected token indices in order
   const [selectedTokenIndices, setSelectedTokenIndices] = useState<number[]>([])
   // Matching state: active left item + assigned left->right map
@@ -100,7 +106,7 @@ export default function LessonRunnerPage({
 
   useEffect(() => {
     headingRef.current?.focus()
-  }, [stepIndex, completion])
+  }, [stepIndex, completion, writtenPronunciation])
 
   useEffect(() => {
     if (feedback?.isCorrect === true) sounds.play('correct')
@@ -127,6 +133,11 @@ export default function LessonRunnerPage({
 
   function resetExerciseInputs() {
     setSelectedOption(null)
+    setWrittenPronunciation(false)
+    setRecording(null)
+    setOralRetry(null)
+    setReferenceRequested(false)
+    setReferenceUnavailable(false)
     setSelectedTokenIndices([])
     setActiveLeft(null)
     setMatchedPairs({})
@@ -157,6 +168,11 @@ export default function LessonRunnerPage({
   }
 
   function buildSubmission(exercise: StudentExercise): SubmittedAnswer | null {
+    if ('writtenOptions' in exercise) {
+      if (writtenPronunciation)
+        return selectedOption === null ? null : { kind: 'pronunciationWritten', selectedOptionIndex: selectedOption }
+      return recording ? { kind: 'pronunciationOral', ...recording } : null
+    }
     if ('options' in exercise && !('textWithGap' in exercise)) {
       if (selectedOption === null) return null
       return { kind: 'choice', selectedOptionIndex: selectedOption }
@@ -254,6 +270,9 @@ export default function LessonRunnerPage({
         onExpired()
       } else if (err instanceof ApiError && err.status === 409) {
         await resyncAttempt()
+      } else if (err instanceof ApiError && err.status === 422 && answerPayload.kind === 'pronunciationOral') {
+        setRecording(null)
+        setOralRetry(errorMessage(err))
       } else {
         setError(errorMessage(err))
       }
@@ -279,8 +298,8 @@ export default function LessonRunnerPage({
 
   if (completion) {
     const correct = toNumber(completion.correctAnswers)
-    const total = toNumber(completion.totalExercises)
-    const accuracy = toNumber(completion.accuracyPercent)
+    const total = toNumber(completion.gradedAnswers)
+    const accuracy = completion.accuracyPercent
     const rewards = completion.rewards
     const xpEarned = toNumber(rewards.xpEarned)
     const currentStreak = toNumber(rewards.currentStreak)
@@ -336,12 +355,12 @@ export default function LessonRunnerPage({
             <img src="/assets/badges/check.png" alt="" width="34" height="34" />
             <span>RISPOSTE CORRETTE</span>
             <strong>
-              {correct} / {total}
+              {total > 0 ? `${correct} / ${total}` : '—'}
             </strong>
           </div>
           <div className="lesson-metric-card">
             <span>PRECISIONE</span>
-            <strong>{accuracy}%</strong>
+            <strong>{accuracy == null ? '—' : `${accuracy}%`}</strong>
           </div>
         </div>
 
@@ -487,12 +506,15 @@ export default function LessonRunnerPage({
     )
   }
 
-  const readySubmission = buildSubmission(currentExercise) !== null
+  const submission = buildSubmission(currentExercise)
+  const pronunciation = 'writtenOptions' in currentExercise ? currentExercise : null
+  const showOralRetry = Boolean(pronunciation && oralRetry && !recording && !writtenPronunciation && !feedback)
   const completedSteps = feedback ? toNumber(feedback.answeredCount) : answeredCount
   const progressPercent = Math.round((completedSteps / Math.max(1, totalExercises)) * 100)
 
   const formatLabel =
-    'textWithGap' in currentExercise
+    pronunciation ? 'PRONUNCIA'
+    : 'textWithGap' in currentExercise
       ? 'COMPLETA LA FRASE'
       : 'options' in currentExercise
         ? 'SCELTA MULTIPLA'
@@ -508,7 +530,10 @@ export default function LessonRunnerPage({
           className="lesson-close-button"
           aria-label="Esci o metti in pausa la lezione"
           disabled={busy}
-          onClick={() => setExitOpen(true)}
+          onClick={() => {
+            setRecording(null)
+            setExitOpen(true)
+          }}
         >
           ✕
         </button>
@@ -598,11 +623,45 @@ export default function LessonRunnerPage({
           <img src="/assets/mascot/ficodi-study.png" alt="" width="64" height="74" />
           <div>
             <h1 ref={headingRef} tabIndex={-1}>
-              {currentExercise.prompt}
+              {pronunciation
+                ? writtenPronunciation ? 'Qual è il significato in italiano?' : 'Leggi la frase ad alta voce'
+                : currentExercise.prompt}
             </h1>
-            <p className="lesson-objective-hint">{attempt.lessonObjective}</p>
+            <p className="lesson-objective-hint">{pronunciation ? pronunciation.prompt : attempt.lessonObjective}</p>
           </div>
         </div>
+
+        {pronunciation && (
+          <>
+            <p className="lesson-gap-sentence" lang="scn">{pronunciation.phrase}</p>
+            {writtenPronunciation ? (
+              <>
+                <div className="lesson-options" role="group" aria-label="Opzioni di risposta">
+                  {pronunciation.writtenOptions.map((option, index) => (
+                    <button type="button" key={option}
+                      className={`lesson-option-btn${selectedOption === index ? ' selected' : ''}`}
+                      aria-pressed={selectedOption === index} disabled={busy || Boolean(feedback)}
+                      onClick={() => setSelectedOption(index)}>
+                      {option}
+                    </button>
+                  ))}
+                </div>
+                {!feedback && (
+                  <button type="button" className="account-text-button" disabled={busy} onClick={() => {
+                    setSelectedOption(null)
+                    setWrittenPronunciation(false)
+                  }}>Torna alla prova orale</button>
+                )}
+              </>
+            ) : !feedback && !exitOpen && (
+              <PronunciationPractice key={pronunciation.id} disabled={busy} experimental={pronunciation.experimentalScoring}
+                onReadyChange={setRecording} onWritten={() => {
+                  setOralRetry(null)
+                  setWrittenPronunciation(true)
+                }} />
+            )}
+          </>
+        )}
 
         {'options' in currentExercise && !('textWithGap' in currentExercise) && (
           <div className="lesson-options" role="group" aria-label="Opzioni di risposta">
@@ -787,34 +846,51 @@ export default function LessonRunnerPage({
           </div>
         )}
 
-        <footer className={`lesson-feedback-bar ${feedback ? (feedback.isCorrect ? 'correct' : 'wrong') : ''}`}>
-          <div className="lesson-feedback-copy" aria-live="polite">
-            {feedback ? (
+        <footer className={`lesson-feedback-bar ${feedback?.isCorrect === true ? 'correct' : feedback?.isCorrect === false ? 'wrong' : ''}`}>
+          <div className="lesson-feedback-copy">
+            <div role="alert">
+              {showOralRetry && <div className="account-error"><p>{oralRetry}</p></div>}
+            </div>
+            <div aria-live="polite">{feedback ? (
               <>
                 <strong>
-                  {feedback.isCorrect ? 'Proprio così! Ottima risposta.' : 'Quasi! Guardiamo insieme la forma giusta:'}
+                  {feedback.isCorrect == null ? 'Esercizio orale completato, senza voto.'
+                    : pronunciation && !writtenPronunciation
+                      ? feedback.isCorrect ? 'Ok, esercizio superato!' : 'Sbagliato'
+                    : feedback.isCorrect ? 'Proprio così! Ottima risposta.' : 'Quasi! Guardiamo insieme la forma giusta:'}
                 </strong>
-                {!feedback.isCorrect && (
+                {feedback.isCorrect === false && (
                   <p className="lesson-expected-answer">
                     Soluzione: <b>{feedback.expectedDisplayAnswer}</b>
                     {feedback.heartConsumed ? ' · −1 cuore' : ''}
                   </p>
                 )}
-                <p>{feedback.explanation}</p>
+                {feedback.isCorrect != null && <p>{feedback.explanation}</p>}
+                {pronunciation && feedback.isCorrect === false && (
+                  referenceUnavailable
+                    ? <p role="status">Audio di riferimento non disponibile.</p>
+                    : referenceRequested
+                      ? <audio className="pronunciation-audio" controls aria-label="Pronuncia di riferimento"
+                          src={`/api/v1/learning/attempts/${attempt.attemptId}/exercises/${encodeURIComponent(pronunciation.id)}/reference-audio`}
+                          onError={() => setReferenceUnavailable(true)} />
+                      : <button type="button" className="account-secondary" onClick={() => setReferenceRequested(true)}>
+                          Ascolta la pronuncia di riferimento
+                        </button>
+                )}
                 {feedback.heartConsumed && toNumber(feedback.hearts.currentHearts) === 0 && (
                   <p className="lesson-zero-hearts-note">
                     Hai esaurito i cuori, ma puoi completare con tranquillità questa lezione già iniziata!
                   </p>
                 )}
               </>
-            ) : (
+            ) : !showOralRetry && (
               <span className="lesson-calm-hint">Rispondi con calma: il progresso viene salvato a ogni passo.</span>
-            )}
+            )}</div>
           </div>
           <button
             type="button"
             className="account-primary lesson-submit-btn"
-            disabled={busy || (!feedback && !readySubmission)}
+            disabled={busy || exitOpen || (!feedback && !submission)}
             onClick={() => void handlePrimaryAction()}
           >
             {busy
@@ -823,7 +899,7 @@ export default function LessonRunnerPage({
                 ? feedback.isReadyToComplete
                   ? 'Vedi riepilogo'
                   : 'Continua'
-                : 'Controlla'}
+                : submission?.kind === 'pronunciationOral' && !pronunciation?.experimentalScoring ? 'Salva e continua' : 'Controlla'}
           </button>
         </footer>
       </div>

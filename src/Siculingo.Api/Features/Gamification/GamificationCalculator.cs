@@ -430,7 +430,8 @@ public static class GamificationCalculator
             {
                 CompletedAtUtc = item.CompletedAtUtc!.Value,
                 item.ExerciseCount,
-                CorrectCount = item.Answers.Count(answer => answer.IsCorrect),
+                CorrectCount = item.Answers.Count(answer => answer.IsCorrect == true),
+                GradedCount = item.Answers.Count(answer => answer.IsCorrect != null),
                 TotalAnswers = item.Answers.Count
             })
             .ToListAsync(cancellationToken);
@@ -447,7 +448,7 @@ public static class GamificationCalculator
                 continue;
 
             completionsThisWeek += 1;
-            if (saved.ExerciseCount > 0 && saved.TotalAnswers == saved.ExerciseCount && saved.CorrectCount == saved.ExerciseCount)
+            if (saved.GradedCount > 0 && saved.TotalAnswers == saved.ExerciseCount && saved.CorrectCount == saved.GradedCount)
                 perfectLessonsThisWeek += 1;
 
             if (localDate == todayLocal)

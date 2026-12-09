@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -24,6 +25,8 @@ public static class LessonAttemptEndpoints
             .RequireAuthorization()
             .AddEndpointFilter<AccountAntiforgeryFilter>();
 
+        group.MapPronunciationReferences();
+
         group.MapPost("/lessons/{lessonId:guid}/attempts", StartOrResumeAttempt)
             .WithName("StartLessonAttempt")
             .ProducesProblem(400).ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
@@ -38,7 +41,8 @@ public static class LessonAttemptEndpoints
 
         group.MapPost("/attempts/{attemptId:guid}/answers", SubmitAnswer)
             .WithName("SubmitExerciseAnswer")
-            .ProducesProblem(400).ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409);
+            .WithMetadata(new RequestSizeLimitAttribute(128 * 1024))
+            .ProducesProblem(400).ProducesProblem(401).ProducesProblem(403).ProducesProblem(404).ProducesProblem(409).ProducesProblem(422);
 
         group.MapPost("/attempts/{attemptId:guid}/complete", CompleteAttempt)
             .WithName("CompleteLessonAttempt")
@@ -65,6 +69,7 @@ public static class LessonAttemptEndpoints
     private static async Task<Results<Ok<LessonAttemptResponse>, UnauthorizedHttpResult, ProblemHttpResult>> StartPracticeAttempt(
         StartPracticeRequest? request, ClaimsPrincipal principal,
         SiculingoDbContext db, TimeProvider clock, IOptionsSnapshot<HeartsOptions> heartsOptions,
+        PronunciationScoring scoring,
         CancellationToken cancellationToken)
     {
         if (!TryGetUserId(principal, out var userId))
@@ -88,41 +93,41 @@ public static class LessonAttemptEndpoints
                     db,
                     clock,
                     heartsOptions.Value.ConsumptionEnabled,
+                    scoring,
                     cancellationToken);
             }
         }
 
-        var publishedLessonIds = await FindAllOrderedPublishedLessonIdsAsync(db, cancellationToken);
-        if (publishedLessonIds.Count == 0)
+        var catalog = PublishedLessonCatalog.Query(db);
+        var targetLessonId = await (
+            from completion in db.UserLessonCompletions
+            where completion.UserId == userId
+            join lesson in catalog on completion.LessonId equals lesson.Id
+            orderby completion.LastCompletedAtUtc, lesson.CourseCode, lesson.SectionOrder, lesson.UnitOrder, lesson.LessonOrder
+            select (Guid?)lesson.Id).FirstOrDefaultAsync(cancellationToken)
+            ?? await catalog.InOrder().Select(lesson => (Guid?)lesson.Id).FirstOrDefaultAsync(cancellationToken);
+        if (targetLessonId is null)
         {
             return TypedResults.Problem(statusCode: 404, title: "Nessuna lezione disponibile",
                 detail: "Non risultano lezioni pubblicate disponibili per il ripasso.");
         }
 
-        var publishedSet = publishedLessonIds.ToHashSet();
-        var completedRows = await db.UserLessonCompletions.AsNoTracking()
-            .Where(item => item.UserId == userId)
-            .OrderBy(item => item.LastCompletedAtUtc)
-            .ToListAsync(cancellationToken);
-
-        var targetLessonId = completedRows
-            .FirstOrDefault(item => publishedSet.Contains(item.LessonId))?.LessonId
-            ?? publishedLessonIds[0];
-
         return await StartAttemptInternalAsync(
-            targetLessonId,
+            targetLessonId.Value,
             replaceActive,
             forcePractice: true,
             userId,
             db,
             clock,
             heartsOptions.Value.ConsumptionEnabled,
+            scoring,
             cancellationToken);
     }
 
     private static async Task<Results<Ok<LessonAttemptResponse>, UnauthorizedHttpResult, ProblemHttpResult>> StartOrResumeAttempt(
         Guid lessonId, StartLessonAttemptRequest? request, ClaimsPrincipal principal,
         SiculingoDbContext db, TimeProvider clock, IOptionsSnapshot<HeartsOptions> heartsOptions,
+        PronunciationScoring scoring,
         CancellationToken cancellationToken)
     {
         if (!TryGetUserId(principal, out var userId))
@@ -136,12 +141,14 @@ public static class LessonAttemptEndpoints
             db,
             clock,
             heartsOptions.Value.ConsumptionEnabled,
+            scoring,
             cancellationToken);
     }
 
     private static async Task<Results<Ok<LessonAttemptResponse>, UnauthorizedHttpResult, ProblemHttpResult>> StartAttemptInternalAsync(
         Guid lessonId, bool replaceActive, bool forcePractice, Guid userId,
         SiculingoDbContext db, TimeProvider clock, bool heartsConsumptionEnabled,
+        PronunciationScoring scoring,
         CancellationToken cancellationToken)
     {
         for (var retry = 0; retry < 3; retry++)
@@ -151,24 +158,22 @@ public static class LessonAttemptEndpoints
                 await using var transaction = await SqlConcurrencyLock.BeginUserTransactionAsync(db, userId, cancellationToken);
                 var nowUtc = clock.GetUtcNow();
 
-                var targetCourse = await FindPublishedCourseContainingLessonAsync(db, lessonId, cancellationToken);
-                if (targetCourse is null)
+                var catalog = PublishedLessonCatalog.Query(db);
+                var target = await catalog.SingleOrDefaultAsync(lesson => lesson.Id == lessonId, cancellationToken);
+                if (target is null)
                     return TypedResults.Problem(statusCode: 404, title: "Lezione non trovata",
                         detail: "La lezione richiesta non è disponibile o non è pubblicata.");
 
-                var orderedLessons = targetCourse.OrderedLessons;
-                var completedIds = (await db.UserLessonCompletions.AsNoTracking()
-                    .Where(completion => completion.UserId == userId)
-                    .Select(completion => completion.LessonId)
-                    .ToListAsync(cancellationToken)).ToHashSet();
-
-                if (!IsLessonUnlocked(orderedLessons, lessonId, completedIds))
+                var completions = db.UserLessonCompletions.Where(completion => completion.UserId == userId);
+                var isCompleted = await completions.AnyAsync(completion => completion.LessonId == lessonId, cancellationToken);
+                if (!isCompleted && await catalog.Before(target).AnyAsync(
+                    lesson => !completions.Any(completion => completion.LessonId == lesson.Id), cancellationToken))
                 {
                     return TypedResults.Problem(statusCode: 403, title: "Lezione ancora bloccata",
                         detail: "Completa prima la lezione precedente del sentiero per sbloccare questa tappa.");
                 }
 
-                var isPractice = forcePractice || completedIds.Contains(lessonId);
+                var isPractice = forcePractice || isCompleted;
                 var trackedHearts = await HeartsService.GetOrCreateNormalizedTrackedAsync(db, userId, nowUtc, cancellationToken);
                 var heartsStatus = HeartsService.BuildStatusDto(
                     trackedHearts.CurrentHearts,
@@ -186,7 +191,7 @@ public static class LessonAttemptEndpoints
                     {
                         await db.SaveChangesAsync(cancellationToken);
                         await transaction.CommitAsync(cancellationToken);
-                        return TypedResults.Ok(ToAttemptResponse(active, heartsStatus));
+                        return TypedResults.Ok(ToAttemptResponse(active, heartsStatus, scoring));
                     }
 
                     if (!replaceActive)
@@ -240,7 +245,7 @@ public static class LessonAttemptEndpoints
 
                 await db.SaveChangesAsync(cancellationToken);
                 await transaction.CommitAsync(cancellationToken);
-                return TypedResults.Ok(ToAttemptResponse(created, heartsStatus));
+                return TypedResults.Ok(ToAttemptResponse(created, heartsStatus, scoring));
             }
             catch (Exception exception) when (IsConcurrencyConflict(exception) && retry < 2)
             {
@@ -255,6 +260,7 @@ public static class LessonAttemptEndpoints
     private static async Task<Results<Ok<LessonAttemptResponse>, UnauthorizedHttpResult, ProblemHttpResult>> GetAttempt(
         Guid attemptId, ClaimsPrincipal principal, SiculingoDbContext db,
         TimeProvider clock, IOptionsSnapshot<HeartsOptions> heartsOptions,
+        PronunciationScoring scoring,
         CancellationToken cancellationToken)
     {
         if (!TryGetUserId(principal, out var userId))
@@ -277,12 +283,13 @@ public static class LessonAttemptEndpoints
             heartsOptions.Value.ConsumptionEnabled,
             cancellationToken);
 
-        return TypedResults.Ok(ToAttemptResponse(attempt, hearts));
+        return TypedResults.Ok(ToAttemptResponse(attempt, hearts, scoring));
     }
 
     private static async Task<Results<Ok<ExerciseSubmissionResponse>, UnauthorizedHttpResult, ProblemHttpResult>> SubmitAnswer(
         Guid attemptId, SubmitExerciseAnswerRequest request, ClaimsPrincipal principal,
         SiculingoDbContext db, TimeProvider clock, IOptionsSnapshot<HeartsOptions> heartsOptions,
+        PronunciationScoring scoring,
         CancellationToken cancellationToken)
     {
         if (!TryGetUserId(principal, out var userId))
@@ -351,28 +358,37 @@ public static class LessonAttemptEndpoints
                 }
 
                 var nowAnswerUtc = clock.GetUtcNow();
+                if (expectedExercise is PronunciationDraft pronunciation && request.Answer is PronunciationOralSubmission oral
+                    && scoring.IsEnabled(pronunciation))
+                {
+                    if (!PronunciationScoring.Valid(oral.Features) || scoring.Evaluate(pronunciation, oral.Features!) is not bool result)
+                        return TypedResults.Problem(statusCode: 422, title: "Non ho capito bene, riprova",
+                            detail: "Non ho capito bene, riprova. Non hai perso cuori.");
+
+                    isCorrect = result;
+                    expectedDisplay = pronunciation.Phrase;
+                }
                 var answerEntity = new LessonAttemptAnswer
                 {
                     LessonAttemptId = attempt.Id,
                     StepIndex = nextIndex,
                     ExerciseId = expectedExercise.Id,
-                    SubmittedPayloadJson = JsonSerializer.Serialize(request.Answer, PilotDraft.JsonOptions),
+                    SubmittedPayloadJson = JsonSerializer.Serialize<SubmittedExerciseAnswer>(
+                        request.Answer is PronunciationOralSubmission ? new PronunciationOralSubmission() : request.Answer,
+                        PilotDraft.JsonOptions),
                     IsCorrect = isCorrect,
                     Explanation = expectedExercise.Explanation,
                     ExpectedDisplayAnswer = expectedDisplay,
                     AnsweredAtUtc = nowAnswerUtc
                 };
                 db.LessonAttemptAnswers.Add(answerEntity);
-                await GamificationCalculator.ApplyAnswerPrecisionProgressAsync(
-                    db,
-                    userId,
-                    isCorrect,
-                    nowAnswerUtc,
-                    cancellationToken);
+                if (isCorrect is bool gradedAnswer)
+                    await GamificationCalculator.ApplyAnswerPrecisionProgressAsync(
+                        db, userId, gradedAnswer, nowAnswerUtc, cancellationToken);
 
                 HeartsStatusDto heartsStatus;
                 var heartConsumed = false;
-                if (!isCorrect && !attempt.IsPractice)
+                if (isCorrect == false && !attempt.IsPractice)
                 {
                     var normalizedBefore = await HeartsService.GetOrCreateNormalizedTrackedAsync(
                         db,
@@ -453,7 +469,8 @@ public static class LessonAttemptEndpoints
                 }
 
                 var now = clock.GetUtcNow();
-                var correctCount = attempt.Answers.Count(answer => answer.IsCorrect);
+                var correctCount = attempt.Answers.Count(answer => answer.IsCorrect == true);
+                var gradedCount = attempt.Answers.Count(answer => answer.IsCorrect.HasValue);
                 var totalCount = snapshot.Exercises.Count;
                 CompletionRewardOutcome rewardOutcome;
                 bool lessonIsCompletedOnPath;
@@ -497,7 +514,7 @@ public static class LessonAttemptEndpoints
                         attempt,
                         isFirstCompletion,
                         correctCount,
-                        totalCount,
+                        gradedCount,
                         now,
                         heartsOptions.Value.ConsumptionEnabled,
                         cancellationToken);
@@ -521,7 +538,8 @@ public static class LessonAttemptEndpoints
                     : null;
                 await transaction.CommitAsync(cancellationToken);
 
-                var accuracyPercent = (int)Math.Round(correctCount * 100.0 / totalCount, MidpointRounding.AwayFromZero);
+                int? accuracyPercent = gradedCount == 0 ? null
+                    : (int)Math.Round(correctCount * 100.0 / gradedCount, MidpointRounding.AwayFromZero);
 
                 return TypedResults.Ok(new LessonCompletionResponse(
                     attempt.Id,
@@ -530,6 +548,7 @@ public static class LessonAttemptEndpoints
                     attempt.IsPractice,
                     correctCount,
                     totalCount,
+                    gradedCount,
                     accuracyPercent,
                     attempt.CompletedAtUtc ?? now,
                     nextUnlocked?.Id,
@@ -579,11 +598,11 @@ public static class LessonAttemptEndpoints
         return TypedResults.NoContent();
     }
 
-    private static LessonAttemptResponse ToAttemptResponse(LessonAttempt attempt, HeartsStatusDto hearts)
+    private static LessonAttemptResponse ToAttemptResponse(LessonAttempt attempt, HeartsStatusDto hearts, PronunciationScoring scoring)
     {
         var snapshot = PilotDraft.ParseLesson(attempt.LessonSnapshotJson);
         var studentExercises = snapshot.Exercises
-            .Select(exercise => ToStudentExercise(attempt.Id, exercise))
+            .Select(exercise => ToStudentExercise(attempt.Id, exercise, scoring))
             .ToList();
         var recordedAnswers = attempt.Answers
             .OrderBy(answer => answer.StepIndex)
@@ -635,7 +654,7 @@ public static class LessonAttemptEndpoints
             heartConsumed,
             hearts);
 
-    private static StudentExerciseDto ToStudentExercise(Guid attemptId, ExerciseDraft exercise) => exercise switch
+    private static StudentExerciseDto ToStudentExercise(Guid attemptId, ExerciseDraft exercise, PronunciationScoring scoring) => exercise switch
     {
         ChoiceDraft choice => new StudentChoiceExercise(choice.Id, choice.Prompt, choice.Options),
         MatchingDraft matching => new StudentMatchingExercise(
@@ -652,6 +671,8 @@ public static class LessonAttemptEndpoints
             fillBlank.Prompt,
             fillBlank.TextWithGap,
             fillBlank.Options),
+        PronunciationDraft pronunciation => new StudentPronunciationExercise(
+            pronunciation.Id, pronunciation.Prompt, pronunciation.Phrase, pronunciation.WrittenOptions, scoring.IsEnabled(pronunciation)),
         _ => throw new InvalidOperationException($"Unsupported exercise type {exercise.GetType().Name}.")
     };
 
@@ -677,7 +698,7 @@ public static class LessonAttemptEndpoints
         Guid attemptId,
         ExerciseDraft exercise,
         SubmittedExerciseAnswer answer,
-        out bool isCorrect,
+        out bool? isCorrect,
         out string expectedDisplay,
         out string validationError)
     {
@@ -687,6 +708,22 @@ public static class LessonAttemptEndpoints
 
         switch (exercise)
         {
+            case PronunciationDraft pronunciation:
+                if (answer is PronunciationOralSubmission)
+                {
+                    isCorrect = null;
+                    return true;
+                }
+                if (answer is not PronunciationWrittenSubmission written
+                    || written.SelectedOptionIndex < 0 || written.SelectedOptionIndex >= pronunciation.WrittenOptions.Count)
+                {
+                    validationError = "Concludi la registrazione o seleziona un'opzione della prova scritta.";
+                    return false;
+                }
+                expectedDisplay = pronunciation.WrittenOptions[pronunciation.CorrectOptionIndex];
+                isCorrect = written.SelectedOptionIndex == pronunciation.CorrectOptionIndex;
+                return true;
+
             case ChoiceDraft choice:
                 if (answer is not ChoiceAnswerSubmission choiceAnswer)
                 {
@@ -767,97 +804,17 @@ public static class LessonAttemptEndpoints
         }
     }
 
-    private sealed record PublishedLessonRow(Guid Id, string Title);
-    private sealed record PublishedCourseOutline(List<PublishedLessonRow> OrderedLessons);
-
-    private static async Task<List<Guid>> FindAllOrderedPublishedLessonIdsAsync(
-        SiculingoDbContext db, CancellationToken cancellationToken)
-    {
-        return await (
-            from course in db.Courses.AsNoTracking()
-            where course.IsPublished
-            from section in course.Sections
-            where section.IsPublished
-            from unit in section.Units
-            where unit.IsPublished
-            from lesson in unit.Lessons
-            where lesson.IsPublished && lesson.PublishedSnapshotJson != null
-            orderby course.Code, section.SortOrder, unit.SortOrder, lesson.SortOrder
-            select lesson.Id)
-            .ToListAsync(cancellationToken);
-    }
-
-    private static async Task<PublishedCourseOutline?> FindPublishedCourseContainingLessonAsync(
-        SiculingoDbContext db, Guid lessonId, CancellationToken cancellationToken)
-    {
-        var flatLessons = await (
-            from course in db.Courses.AsNoTracking()
-            where course.IsPublished
-            from section in course.Sections
-            where section.IsPublished
-            from unit in section.Units
-            where unit.IsPublished
-            from lesson in unit.Lessons
-            where lesson.IsPublished && lesson.PublishedSnapshotJson != null
-            orderby course.Code, section.SortOrder, unit.SortOrder, lesson.SortOrder
-            select new
-            {
-                CourseId = course.Id,
-                lesson.Id,
-                lesson.Title
-            })
-            .ToListAsync(cancellationToken);
-
-        foreach (var courseGroup in flatLessons.GroupBy(item => item.CourseId))
-        {
-            if (courseGroup.Any(item => item.Id == lessonId))
-            {
-                var ordered = courseGroup
-                    .Select(item => new PublishedLessonRow(item.Id, item.Title))
-                    .ToList();
-                return new PublishedCourseOutline(ordered);
-            }
-        }
-
-        return null;
-    }
-
-    private static bool IsLessonUnlocked(List<PublishedLessonRow> orderedLessons, Guid lessonId, HashSet<Guid> completedIds)
-    {
-        if (completedIds.Contains(lessonId)) return true;
-        var previousCompleted = true;
-        foreach (var lesson in orderedLessons)
-        {
-            var done = completedIds.Contains(lesson.Id);
-            if (lesson.Id == lessonId)
-                return previousCompleted;
-            previousCompleted = done;
-        }
-        return false;
-    }
-
     private static async Task<(Guid Id, string Title)?> FindNextUnlockedLessonAsync(
         SiculingoDbContext db, Guid userId, Guid completedLessonId, CancellationToken cancellationToken)
     {
-        var outline = await FindPublishedCourseContainingLessonAsync(db, completedLessonId, cancellationToken);
-        if (outline is null) return null;
+        var catalog = PublishedLessonCatalog.Query(db);
+        var current = await catalog.SingleOrDefaultAsync(lesson => lesson.Id == completedLessonId, cancellationToken);
+        if (current is null) return null;
 
-        var completedIds = (await db.UserLessonCompletions.AsNoTracking()
-            .Where(completion => completion.UserId == userId)
-            .Select(completion => completion.LessonId)
-            .ToListAsync(cancellationToken)).ToHashSet();
-        completedIds.Add(completedLessonId);
-
-        var currentIndex = outline.OrderedLessons.FindIndex(lesson => lesson.Id == completedLessonId);
-        if (currentIndex < 0) return null;
-
-        for (var index = currentIndex + 1; index < outline.OrderedLessons.Count; index++)
-        {
-            var candidate = outline.OrderedLessons[index];
-            if (!completedIds.Contains(candidate.Id) && IsLessonUnlocked(outline.OrderedLessons, candidate.Id, completedIds))
-                return (candidate.Id, candidate.Title);
-        }
-        return null;
+        var next = await catalog.Where(lesson => lesson.CourseId == current.CourseId && lesson.Id != completedLessonId
+            && !db.UserLessonCompletions.Any(completion => completion.UserId == userId && completion.LessonId == lesson.Id))
+            .InOrder().FirstOrDefaultAsync(cancellationToken);
+        return next is null ? null : (next.Id, next.Title);
     }
 }
 
@@ -869,6 +826,7 @@ public sealed record StartPracticeRequest(bool ReplaceActive = false);
 [JsonDerivedType(typeof(StudentMatchingExercise), "matching")]
 [JsonDerivedType(typeof(StudentGuidedTranslationExercise), "guidedTranslation")]
 [JsonDerivedType(typeof(StudentFillBlankExercise), "fillBlank")]
+[JsonDerivedType(typeof(StudentPronunciationExercise), "pronunciation")]
 public abstract record StudentExerciseDto(string Id, string Prompt);
 
 public sealed record StudentChoiceExercise(string Id, string Prompt, List<string> Options)
@@ -883,8 +841,11 @@ public sealed record StudentGuidedTranslationExercise(string Id, string Prompt, 
 public sealed record StudentFillBlankExercise(string Id, string Prompt, string TextWithGap, List<string> Options)
     : StudentExerciseDto(Id, Prompt);
 
+public sealed record StudentPronunciationExercise(string Id, string Prompt, string Phrase, List<string> WrittenOptions, bool ExperimentalScoring)
+    : StudentExerciseDto(Id, Prompt);
+
 public sealed record RecordedAnswerDto(
-    int StepIndex, string ExerciseId, bool IsCorrect, string Explanation, string ExpectedDisplayAnswer);
+    int StepIndex, string ExerciseId, bool? IsCorrect, string Explanation, string ExpectedDisplayAnswer);
 
 public sealed record LessonAttemptResponse(
     Guid AttemptId,
@@ -906,12 +867,16 @@ public sealed record MatchingPairInput(string Left, string Right);
 [JsonDerivedType(typeof(MatchingAnswerSubmission), "matching")]
 [JsonDerivedType(typeof(GuidedTranslationAnswerSubmission), "guidedTranslation")]
 [JsonDerivedType(typeof(FillBlankAnswerSubmission), "fillBlank")]
+[JsonDerivedType(typeof(PronunciationOralSubmission), "pronunciationOral")]
+[JsonDerivedType(typeof(PronunciationWrittenSubmission), "pronunciationWritten")]
 public abstract record SubmittedExerciseAnswer;
 
 public sealed record ChoiceAnswerSubmission(int SelectedOptionIndex) : SubmittedExerciseAnswer;
 public sealed record MatchingAnswerSubmission(List<MatchingPairInput> Pairs) : SubmittedExerciseAnswer;
 public sealed record GuidedTranslationAnswerSubmission(List<string> SelectedTokens) : SubmittedExerciseAnswer;
 public sealed record FillBlankAnswerSubmission(int SelectedOptionIndex) : SubmittedExerciseAnswer;
+public sealed record PronunciationOralSubmission(double[][]? Features = null) : SubmittedExerciseAnswer;
+public sealed record PronunciationWrittenSubmission(int SelectedOptionIndex) : SubmittedExerciseAnswer;
 
 public sealed record SubmitExerciseAnswerRequest(string ExerciseId, SubmittedExerciseAnswer Answer);
 
@@ -919,7 +884,7 @@ public sealed record ExerciseSubmissionResponse(
     Guid AttemptId,
     string ExerciseId,
     int StepIndex,
-    bool IsCorrect,
+    bool? IsCorrect,
     string Explanation,
     string ExpectedDisplayAnswer,
     int AnsweredCount,
@@ -935,7 +900,8 @@ public sealed record LessonCompletionResponse(
     bool IsPractice,
     int CorrectAnswers,
     int TotalExercises,
-    int AccuracyPercent,
+    int GradedAnswers,
+    int? AccuracyPercent,
     DateTimeOffset CompletedAtUtc,
     Guid? NextUnlockedLessonId,
     string? NextUnlockedLessonTitle,

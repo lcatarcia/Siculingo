@@ -23,6 +23,7 @@ public sealed class SiculingoDbContext(DbContextOptions<SiculingoDbContext> opti
     public DbSet<LevelThreshold> LevelThresholds => Set<LevelThreshold>();
     public DbSet<UserStats> UserStats => Set<UserStats>();
     public DbSet<UserStreak> UserStreaks => Set<UserStreak>();
+    public DbSet<StudyReminder> StudyReminders => Set<StudyReminder>();
     public DbSet<AchievementDefinition> Achievements => Set<AchievementDefinition>();
     public DbSet<UserAchievement> UserAchievements => Set<UserAchievement>();
     public DbSet<UserHearts> UserHearts => Set<UserHearts>();
@@ -152,6 +153,21 @@ public sealed class SiculingoDbContext(DbContextOptions<SiculingoDbContext> opti
         streak.HasKey(x => x.UserId);
         streak.Property(x => x.TimeZoneId).HasMaxLength(64).IsUnicode(false).IsRequired();
         streak.HasOne<ApplicationUser>().WithOne().HasForeignKey<UserStreak>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+
+        var reminder = modelBuilder.Entity<StudyReminder>();
+        reminder.ToTable("StudyReminders", table =>
+            table.HasCheckConstraint("CK_StudyReminders_Preferences",
+                "([Midday] = 1 OR [Evening] = 1) AND ([Streak] = 1 OR [Practice] = 1)"));
+        reminder.HasKey(x => x.UserId);
+        reminder.Property(x => x.Endpoint).HasMaxLength(2048).IsUnicode(false);
+        reminder.Property(x => x.EndpointHash).HasMaxLength(64).IsUnicode(false);
+        reminder.Property(x => x.PublicKey).HasMaxLength(87).IsUnicode(false);
+        reminder.Property(x => x.AuthSecret).HasMaxLength(22).IsUnicode(false);
+        reminder.Property(x => x.SecurityStamp).HasMaxLength(128).IsUnicode(false);
+        reminder.Property(x => x.LastAttemptKind).HasMaxLength(16).IsUnicode(false);
+        reminder.HasIndex(x => x.EndpointHash).IsUnique();
+        reminder.HasIndex(x => x.LastAttemptUtc).HasFilter("[EndpointHash] IS NOT NULL AND [Enabled] = 1");
+        reminder.HasOne<ApplicationUser>().WithOne().HasForeignKey<StudyReminder>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
 
         var achievement = modelBuilder.Entity<AchievementDefinition>();
         achievement.ToTable("Achievements");

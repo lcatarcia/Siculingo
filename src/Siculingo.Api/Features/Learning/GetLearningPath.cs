@@ -21,10 +21,7 @@ public static class GetLearningPath
         if (!Guid.TryParse(userIdValue, out var userId))
             return TypedResults.Unauthorized();
 
-        var completedIds = (await db.UserLessonCompletions.AsNoTracking()
-            .Where(completion => completion.UserId == userId)
-            .Select(completion => completion.LessonId)
-            .ToListAsync(cancellationToken)).ToHashSet();
+        var completions = db.UserLessonCompletions.Where(completion => completion.UserId == userId);
 
         var activeAttempt = await db.LessonAttempts.AsNoTracking()
             .Where(attempt => attempt.UserId == userId && attempt.Status == LessonAttemptStatus.InProgress)
@@ -56,45 +53,46 @@ public static class GetLearningPath
                             {
                                 unit.Id,
                                 unit.Title,
-                                Lessons = unit.Lessons.Where(lesson => lesson.IsPublished && lesson.PublishedSnapshotJson != null)
-                                    .OrderBy(lesson => lesson.SortOrder)
-                                    .Select(lesson => new { lesson.Id, lesson.Title }).ToList()
+                                Total = unit.Lessons.Count(lesson => lesson.IsPublished && lesson.PublishedSnapshotJson != null),
+                                Completed = unit.Lessons.Count(lesson => lesson.IsPublished && lesson.PublishedSnapshotJson != null
+                                    && completions.Any(completion => completion.LessonId == lesson.Id))
                             }).ToList()
                     }).ToList()
             })
             .ToListAsync(cancellationToken);
+
+        var currentUnits = rawCourses.Select(course => course.Sections.SelectMany(section => section.Units)
+            .FirstOrDefault(unit => unit.Completed < unit.Total)?.Id).OfType<Guid>().ToHashSet();
+        var visibleUnitIds = rawCourses.SelectMany(course => course.Sections).SelectMany(section => section.Units)
+            .Where(unit => currentUnits.Contains(unit.Id) || (unit.Total > 0 && unit.Completed == unit.Total))
+            .Select(unit => unit.Id).ToList();
+        var visibleLessons = visibleUnitIds.Count == 0 ? [] : await db.Lessons.AsNoTracking()
+            .Where(lesson => visibleUnitIds.Contains(lesson.LearningUnitId) && lesson.IsPublished && lesson.PublishedSnapshotJson != null)
+            .OrderBy(lesson => lesson.SortOrder)
+            .Select(lesson => new
+            {
+                lesson.LearningUnitId, lesson.Id, lesson.Title,
+                IsCompleted = completions.Any(completion => completion.LessonId == lesson.Id)
+            }).ToListAsync(cancellationToken);
+        var lessonsByUnit = visibleLessons.ToLookup(lesson => lesson.LearningUnitId);
 
         var courses = new List<CoursePath>(rawCourses.Count);
         ActiveLessonRef? activeLessonRef = null;
 
         foreach (var course in rawCourses)
         {
-            var previousUnlockedCompleted = true;
             var sections = new List<SectionPath>(course.Sections.Count);
             foreach (var section in course.Sections)
             {
                 var units = new List<UnitPath>(section.Units.Count);
                 foreach (var unit in section.Units)
                 {
-                    var lessons = new List<LessonPath>(unit.Lessons.Count);
-                    foreach (var lesson in unit.Lessons)
+                    var lessons = new List<LessonPath>();
+                    var hasIncompleteLesson = false;
+                    foreach (var lesson in lessonsByUnit[unit.Id])
                     {
-                        var isCompleted = completedIds.Contains(lesson.Id);
-                        string status;
-                        if (isCompleted)
-                        {
-                            status = "completed";
-                            previousUnlockedCompleted = true;
-                        }
-                        else if (previousUnlockedCompleted)
-                        {
-                            status = "available";
-                            previousUnlockedCompleted = false;
-                        }
-                        else
-                        {
-                            status = "locked";
-                        }
+                        var status = lesson.IsCompleted ? "completed" : hasIncompleteLesson ? "locked" : "available";
+                        hasIncompleteLesson |= !lesson.IsCompleted;
 
                         var inProgressId = activeAttempt?.LessonId == lesson.Id ? activeAttempt.Id : (Guid?)null;
                         if (inProgressId.HasValue && activeAttempt is not null)
@@ -105,7 +103,10 @@ public static class GetLearningPath
 
                         lessons.Add(new LessonPath(lesson.Id, lesson.Title, status, inProgressId));
                     }
-                    units.Add(new UnitPath(unit.Id, unit.Title, lessons));
+                    var unitStatus = unit.Total == 0 ? "empty"
+                        : unit.Completed == unit.Total ? "completed"
+                        : currentUnits.Contains(unit.Id) ? "current" : "locked";
+                    units.Add(new UnitPath(unit.Id, unit.Title, lessons, unitStatus, unit.Completed, unit.Total));
                 }
                 sections.Add(new SectionPath(section.Id, section.Title, units));
             }
@@ -130,5 +131,5 @@ public sealed record LearningPathResponse(List<CoursePath> Courses, ActiveLesson
 public sealed record ActiveLessonRef(Guid AttemptId, Guid LessonId, string LessonTitle, bool IsPractice, int AnsweredCount, int TotalExercises);
 public sealed record CoursePath(Guid Id, string Name, List<SectionPath> Sections);
 public sealed record SectionPath(Guid Id, string Title, List<UnitPath> Units);
-public sealed record UnitPath(Guid Id, string Title, List<LessonPath> Lessons);
+public sealed record UnitPath(Guid Id, string Title, List<LessonPath> Lessons, string Status, int CompletedLessons, int TotalLessons);
 public sealed record LessonPath(Guid Id, string Title, string Status, Guid? InProgressAttemptId);

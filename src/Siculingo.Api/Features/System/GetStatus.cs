@@ -46,6 +46,9 @@ public static class GetStatus
                             "Metriche di prodotto pseudonimizzate",
                             "Per valutare la qualità didattica della beta (completamento delle lezioni, durata effettiva rispetto al target di 3-5 minuti, accuratezza aggregata sugli esercizi, ritorno a 1 e 7 giorni, uso del ripasso), il sistema elabora esclusivamente conteggi aggregati interni senza identificatori esterni."),
                         new LegalDocumentSectionDto(
+                            "Promemoria di studio facoltativi",
+                            "Siculingo conserva le preferenze dei promemoria del tuo account. Solo se autorizzi le notifiche su un dispositivo, conserva anche l'indirizzo tecnico e le chiavi di consegna del browser. Il servizio push del browser trasporta un messaggio cifrato, senza username o punteggi. Disattivando i promemoria nelle impostazioni rimuovi i dati di consegna. Per rispettare il tetto di frequenza conserviamo gli orari degli ultimi due tentativi e il tipo dell'ultimo promemoria fino alla cancellazione dell'account."),
+                        new LegalDocumentSectionDto(
                             "Conservazione e cancellazione autonoma immediata",
                             $"Puoi eliminare autonomamente e in modo definitivo il tuo account in qualsiasi momento da Impostazioni, confermando la password attuale: vengono rimossi immediatamente credenziali, sessioni, progressi, XP, trofei, cuori, missioni, classifiche e amicizie. Eventuali segnalazioni didattiche storiche e tracce operative di sicurezza restano anonimizzate senza collegamento al tuo account (conservazione massima log operativi: {cfg.AuditRetentionDays} giorni).")
                     ],

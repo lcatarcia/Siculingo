@@ -1,0 +1,196 @@
+{
+  "version": 1,
+  "reviewStatus": "pending-linguistic-review",
+  "units": [
+    {
+      "id": "c4710000-347d-4c79-9132-96840236d401",
+      "title": "1 · Fai la spesa",
+      "lessons": [
+        {
+          "id": "c4710001-347d-4c79-9132-96840236d401",
+          "title": "Una zucca in incognito",
+          "objective": "Individuare un oggetto e chiedere aiuto per comprarlo.",
+          "reviewNote": "Traina, Nuovo vocabolario siciliano-italiano, scansioni 29 e 265: accattari (comprare), cucuzza (zucca). Verificare uso catanese attuale e registro informale. Dialoghi inventati.",
+          "exercises": [
+            {"kind":"choice","id":"spesa-01","prompt":"Alla bancarella, Rosa indica una zucca con un cartellino: «Cucuzza». Quale oggetto devi segnare sulla lista?","options":["La cassetta","La zucca","La bilancia"],"correctOptionIndex":1,"explanation":"In questa scena «cucuzza» è l'ortaggio, non il suo contenitore."},
+            {"kind":"choice","id":"spesa-02","prompt":"Hai portato i soldi. Luca ti fa leggere «accattari» sotto il disegno di una mano che paga. Che azione rappresenta?","options":["Restituire","Prestare","Comprare"],"correctOptionIndex":2,"explanation":"Qui «accattari» significa comprare."},
+            {"kind":"matching","id":"spesa-03","prompt":"Abbina le battute all'azione di chi parla.","pairs":[{"left":"Talè!","right":"Ti fa notare il prezzo sul retro"},{"left":"Pi favuri","right":"Ti chiede di passargli il sacchetto"},{"left":"Grazzi!","right":"Ti ringrazia dopo averlo ricevuto"}],"explanation":"Il gesto, il momento della richiesta e quello del ringraziamento distinguono le formule."},
+            {"kind":"fillBlank","id":"spesa-04","prompt":"Nel gioco della spesa, la lista delle azioni dice «comprare la zucca». Completa la voce.","textWithGap":"___ a cucuzza","options":["Acchianari","Accattari","Talè"],"correctOptionIndex":1,"explanation":"La lista richiede l'azione di comprare, non di salire o guardare."},
+            {"kind":"choice","id":"spesa-05","prompt":"Pensavi che la zucca fosse in vendita, ma il venditore la indossa come cappello. Luca dice che è l'ultima moda; Rosa ride e non ci crede. Che dice?","options":["Di nenti!","A prestu!","Avaia!"],"correctOptionIndex":2,"explanation":"Il riso e l'esagerazione segnalano l'uso incredulo di «Avaia!»."},
+            {"kind":"matching","id":"spesa-06","prompt":"Abbina le tre voci del promemoria: un oggetto, un'azione e una formula.","pairs":[{"left":"Cucuzza","right":"La cosa da mettere nel sacchetto"},{"left":"Accattari","right":"L'azione da fare prima di portarla via"},{"left":"Di nenti","right":"La risposta a chi ti ringrazia"}],"explanation":"«Cucuzza» nomina l'oggetto; «accattari» l'azione; «di nenti» risponde alla gratitudine."},
+            {"kind":"fillBlank","id":"spesa-07","prompt":"Da lontano non vedi la zucca, ma senti Rosa farti notare proprio quell'ortaggio.","textWithGap":"Talè a ___!","options":["cucuzzedda","cucuzza","camurrìa"],"correctOptionIndex":1,"explanation":"La consegna chiede la zucca; «cucuzzedda» indica invece una zucchetta."},
+            {"kind":"guidedTranslation","id":"spesa-08","prompt":"Componi le due battute: «Guarda la zucca!» e poi, rivolto a chi ti ha mostrato dov'è, «Grazie!».","tokens":["a","Grazzi!","Talè","Avaia!","cucuzza!","nenti!"],"answerTokens":["Talè","a","cucuzza!","Grazzi!"],"explanation":"Prima il richiamo con l'oggetto, dopo il ringraziamento."}
+          ]
+        },
+        {
+          "id": "c4710002-347d-4c79-9132-96840236d401",
+          "title": "La cassetta XXL",
+          "objective": "Interpretare il diminutivo e separare l'azione di salire da quella di comprare.",
+          "reviewNote": "Traina, scansioni 29 e 265: acchianari, cucuzzedda, cucuzzuni. Qui si usa il senso letterale delle dimensioni, non un soprannome. Verificare articoli e grafie nel catanese contemporaneo.",
+          "exercises": [
+            {"kind":"choice","id":"cassetta-01","prompt":"Tre cartellini passano di mano. Quello con «cucuzzedda» appartiene al cestino con le zucchette. Che cosa distingue il cartellino?","options":["Indica un colore","Indica una misura piccola","Indica chi vende"],"correctOptionIndex":1,"explanation":"«Cucuzzedda» è un diminutivo di «cucuzza»."},
+            {"kind":"fillBlank","id":"cassetta-02","prompt":"Il biglietto non parla di una zucca piccola ma di uno zuccone: completa il cartellino dello scatolone.","textWithGap":"U ___","options":["carusu","cucuzzuni","cucuzzedda"],"correctOptionIndex":1,"explanation":"Qui «cucuzzuni» indica una zucca grossa."},
+            {"kind":"matching","id":"cassetta-03","prompt":"Scegli il cartellino per ognuno dei tre pezzi, dal più piccolo al più grande.","pairs":[{"left":"Cucuzzedda","right":"La zucchetta nella mano di Rosa"},{"left":"Cucuzza","right":"La zucca di misura normale"},{"left":"Cucuzzuni","right":"Lo zuccone nello scatolone"}],"explanation":"Il nome base rimane riconoscibile anche quando cambia la dimensione."},
+            {"kind":"choice","id":"cassetta-04","prompt":"Il banco è un piano più su. La mappa usa «acchianari» vicino alla scala in salita. Che cosa devi fare?","options":["Scendere","Salire","Comprare"],"correctOptionIndex":1,"explanation":"Davanti a una scala «acchianari» indica salire."},
+            {"kind":"guidedTranslation","id":"cassetta-05","prompt":"Metti in ordine i due cartellini del gioco: prima «salire», poi «comprare la zucchetta».","tokens":["a","cucuzzuni","Accattari","Acchianari","cucuzzedda"],"answerTokens":["Acchianari","Accattari","a","cucuzzedda"],"explanation":"L'azione per raggiungere il banco precede quella per fare la spesa."},
+            {"kind":"matching","id":"cassetta-06","prompt":"Abbina ogni intoppo a ciò che dici a un amico.","pairs":[{"left":"Talè!","right":"Gli fai notare la consegna giusta"},{"left":"Chi camurrìa!","right":"Sbuffi: per la terza volta ti danno la scatola sbagliata"},{"left":"Amunìnni!","right":"Avete tutto e proponi di partire insieme"}],"explanation":"Richiamare, sfogarsi e invitare sono tre intenzioni diverse."},
+            {"kind":"fillBlank","id":"cassetta-07","prompt":"Siete già al banco. Il prossimo compito non riguarda la scala: manca solo l'acquisto.","textWithGap":"___ a cucuzzedda","options":["Acchianari","Accattari","A prestu"],"correctOptionIndex":1,"explanation":"A questo punto devi comprare la zucchetta, non salire."},
+            {"kind":"guidedTranslation","id":"cassetta-08","prompt":"Rosa sta prendendo lo scatolone sbagliato. Falle notare la zucchetta, poi invitala a ripartire con te: «Guarda la zucchetta! Andiamo!».","tokens":["cucuzzuni!","Amunìnni!","a","Talè","cucuzzedda!","A prestu!"],"answerTokens":["Talè","a","cucuzzedda!","Amunìnni!"],"explanation":"Distingui la zucchetta dallo zuccone e chiudi con un invito, non con un congedo."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4710000-347d-4c79-9132-96840236d402",
+      "title": "2 · Orientati nella folla",
+      "lessons": [
+        {
+          "id": "c4710003-347d-4c79-9132-96840236d401",
+          "title": "Il punto d'incontro",
+          "objective": "Seguire indicazioni e rimediare a un equivoco in un'occasione affollata.",
+          "reviewNote": "Ambientazione: programma comunale della Festa di Sant'Agata, senza orari o itinerari reali. Traina scansione 29: acchianari. Le battute informali si rivolgono ad amici; controllare varianti locali.",
+          "exercises": [
+            {"kind":"choice","id":"folla-01","prompt":"Alla festa fissate un punto d'incontro immaginario. La scheda con «acchianari» mostra una scala. Dove va chi ha quella scheda?","options":["Verso il piano sopra","Verso il piano sotto","Verso la cassa"],"correctOptionIndex":0,"explanation":"Nel contesto della scala, «acchianari» indica la salita."},
+            {"kind":"matching","id":"folla-02","prompt":"Abbina le frasi alle loro funzioni mentre cercate la squadra.","pairs":[{"left":"Di unni si'?","right":"Scopri la provenienza di chi ti parla"},{"left":"Comu ti chiami?","right":"Verifichi il nome sul biglietto"},{"left":"Comu stai?","right":"Chiedi se l'attesa va bene"}],"explanation":"Le tre domande cercano informazioni diverse: origine, nome e stato d'animo."},
+            {"kind":"fillBlank","id":"folla-03","prompt":"Un amico ti chiede come stai. La folla ti stanca ma non stai male: rispondi «così così».","textWithGap":"Accussì ___.","options":["prestu","beni","accussì"],"correctOptionIndex":2,"explanation":"La ripetizione «accussì accussì» comunica uno stato intermedio."},
+            {"kind":"choice","id":"folla-04","prompt":"Continuate a girare senza trovare nessuno. Rosa dice «Cu avi lingua passa u mari» e indica una conoscente. Qual è la sua proposta?","options":["Continuare a girare senza meta","Chiedere alla conoscente un'indicazione","Rinunciare e andare a casa"],"correctOptionIndex":1,"explanation":"Il proverbio usa il mare come immagine di un ostacolo che si può superare chiedendo."},
+            {"kind":"guidedTranslation","id":"folla-05","prompt":"Componi l'apertura della richiesta a un amico: «Scusa. Per favore?».","tokens":["nenti?","Pi","favuri?","Scusa.","Grazzi!","prestu?"],"answerTokens":["Scusa.","Pi","favuri?"],"explanation":"Prima richiami educatamente l'attenzione, poi introduci la richiesta."},
+            {"kind":"matching","id":"folla-06","prompt":"La radio gracchia. Abbina le risposte al messaggio arrivato per intero.","pairs":[{"left":"Sugnu di Catania","right":"Ti ho chiesto di dove sei, non il tuo nome"},{"left":"Mi chiamu Rosa","right":"Ti ho chiesto il tuo nome, non dove abiti"},{"left":"Staju beni","right":"Volevo solo sapere come stai"}],"explanation":"Riconosci quale parte della risposta dà il dato che mancava."},
+            {"kind":"fillBlank","id":"folla-07","prompt":"L'amico ti ringrazia per aver trovato il punto giusto. Completa la tua risposta.","textWithGap":"Di ___!","options":["prestu","nenti","Catania"],"correctOptionIndex":1,"explanation":"«Di nenti!» risponde a un ringraziamento, anche se «di Catania» è una risposta possibile a un'altra domanda."},
+            {"kind":"guidedTranslation","id":"folla-08","prompt":"Finalmente vedi il gruppo. Digli «Guarda il ragazzo!» e invita l'amico a raggiungerlo con te: «Andiamo!».","tokens":["A prestu!","Talè","a","u","carusu!","Amunìnni!","Avaia!"],"answerTokens":["Talè","u","carusu!","Amunìnni!"],"explanation":"Indichi prima chi cercare e solo dopo proponi di muovervi."}
+          ]
+        },
+        {
+          "id": "c4710004-347d-4c79-9132-96840236d401",
+          "title": "Il cartello scambiato",
+          "objective": "Collegare due istruzioni distanti e ricostruire un itinerario da indizi incompleti.",
+          "reviewNote": "Scena inventata. Traina, scansione 71: ammustrari (mostrare), qui come etichetta all'infinito. Peri peri e Talè ripresi dal sentiero; verificare il registro informale catanese.",
+          "exercises": [
+            {"kind":"choice","id":"cartello-01","prompt":"Il gioco ha una carta «ammustrari» con una mano che espone un biglietto perché un amico lo veda. Quale azione indica?","options":["Comprare il biglietto","Mostrare il biglietto","Nascondere il biglietto"],"correctOptionIndex":1,"explanation":"Qui «ammustrari» equivale a mostrare."},
+            {"kind":"matching","id":"cartello-02","prompt":"Abbina le istruzioni alle tre mosse lungo il percorso.","pairs":[{"left":"Ammustrari","right":"Tieni il cartello bene in vista per chi arriva"},{"left":"Acchianari","right":"Sali fino al ballatoio"},{"left":"Accattari","right":"Paga per il biglietto al chiosco"}],"explanation":"Mostrare, salire e comprare danno istruzioni diverse anche se i verbi si somigliano."},
+            {"kind":"fillBlank","id":"cartello-03","prompt":"Sul biglietto non c'è una meta: Rosa propone di andare in giro. Completa.","textWithGap":"Amunìnni ___!","options":["peri peri","di nenti","a prestu"],"correctOptionIndex":0,"explanation":"«Peri peri» dà l'idea di andare a zonzo."},
+            {"kind":"choice","id":"cartello-04","prompt":"Luca ha detto «Ammustrari», ma l'amico è salito di sopra. Quale parola ha probabilmente confuso con quella che ha letto?","options":["Accattari","Acchianari","A prestu"],"correctOptionIndex":1,"explanation":"Per salire avrebbe dovuto leggere «acchianari»; «ammustrari» gli chiedeva di mostrare."},
+            {"kind":"guidedTranslation","id":"cartello-05","prompt":"Metti in ordine le etichette: sali prima, mostra il cartello dopo. Usa le due forme all'infinito.","tokens":["Ammustrari","Accattari","Acchianari","Amunìnni!"],"answerTokens":["Acchianari","Ammustrari"],"explanation":"L'ordine delle azioni ti porta al posto giusto prima di mostrare il cartello."},
+            {"kind":"matching","id":"cartello-06","prompt":"Il cartello gira al contrario. Ricostruisci l'intenzione dietro le tre battute.","pairs":[{"left":"Talè!","right":"Porti l'attenzione sulla freccia che indica la direzione sbagliata"},{"left":"Avaia!","right":"Ridi perché ti raccontano che la freccia gira da sola"},{"left":"Chi camurrìa!","right":"Sbuffi dopo aver rimesso a posto il cartello per la quarta volta"}],"explanation":"I gesti e il tono differenziano un richiamo, una reazione incredula e uno sfogo."},
+            {"kind":"fillBlank","id":"cartello-07","prompt":"Luca sta per nascondere la mappa. Il compito richiede il contrario: falla vedere. Scegli la voce giusta.","textWithGap":"La mossa da segnare è ___.","options":["acchianari","ammustrari","accattari"],"correctOptionIndex":1,"explanation":"La mappa deve essere mostrata, non acquistata o portata su per la scala."},
+            {"kind":"guidedTranslation","id":"cartello-08","prompt":"State chiudendo il gioco. Fai guardare all'amico l'ultima freccia; quando ve ne andate in direzioni diverse, saluta con «A presto!».","tokens":["Amunìnni!","prestu!","Talè!","A","Avaia!","sira!"],"answerTokens":["Talè!","A","prestu!"],"explanation":"Il turno finale distingue il richiamo dal congedo."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4710000-347d-4c79-9132-96840236d403",
+      "title": "3 · Scegli il detto giusto",
+      "lessons": [
+        {
+          "id": "c4710005-347d-4c79-9132-96840236d401",
+          "title": "Cento occhi per una zucca",
+          "objective": "Distinguere il senso letterale di un proverbio dal consiglio che dà a chi compra.",
+          "reviewNote": "Nuova formula storica: Traina, scansione 29, «Cui accatta havi bisognu centu occhi» (primo membro del proverbio). Non è presentata come esclusiva di Catania; rivedere grafia e uso orale locale.",
+          "exercises": [
+            {"kind":"choice","id":"occhi-01","prompt":"Hai trovato una zucca a buon prezzo. Prima di pagare, Rosa dice «Cui accatta havi bisognu centu occhi» e ti fa girare la zucca. A cosa ti invita?","options":["A comprarne cento","A controllare bene prima di pagare","A chiedere cento pareri"],"correctOptionIndex":1,"explanation":"I cento occhi sono un'esagerazione: il consiglio è osservare con attenzione quello che si compra."},
+            {"kind":"matching","id":"occhi-02","prompt":"Abbina i pezzi del detto alle immagini del teatrino.","pairs":[{"left":"Cui accatta","right":"La persona che compra"},{"left":"Centu occhi","right":"Esagerazione per indicare molta attenzione"},{"left":"Cucuzzuni","right":"Lo zuccone esposto sul banco"}],"explanation":"Lo zuccone è della scena; nel detto, l'acquirente e i cento occhi rappresentano prudenza durante l'acquisto."},
+            {"kind":"fillBlank","id":"occhi-03","prompt":"Completa il consiglio rivolto a chi compra, non a chi sta salendo la scala.","textWithGap":"Cui ___ havi bisognu centu occhi.","options":["nesci","accatta","avi lingua"],"correctOptionIndex":1,"explanation":"«Accatta» è la forma del verbo «accattari» nel detto."},
+            {"kind":"choice","id":"occhi-04","prompt":"Alla fermata nessuno sa quale strada prendere. Quale detto è utile qui, senza parlare di un acquisto?","options":["Cui accatta havi bisognu centu occhi","Cu nesci, arrinesci","Cu avi lingua passa u mari"],"correctOptionIndex":2,"explanation":"Qui non devi esaminare una merce: devi chiedere un'indicazione."},
+            {"kind":"guidedTranslation","id":"occhi-05","prompt":"Hai due cartelli: uno sull'acquisto, uno sulla strada. Ricostruisci quello con l'immagine dei cento occhi.","tokens":["occhi","Cui","centu","passa","havi","accatta","bisognu","mari"],"answerTokens":["Cui","accatta","havi","bisognu","centu","occhi"],"explanation":"I pezzi del proverbio collegano chi compra al bisogno di guardare con attenzione."},
+            {"kind":"matching","id":"occhi-06","prompt":"Abbina ogni consiglio alla situazione in cui serve davvero.","pairs":[{"left":"Cui accatta havi bisognu centu occhi","right":"Controlla il fondo della cassetta prima di acquistarla"},{"left":"Cu avi lingua passa u mari","right":"Chiedi a chi conosce la strada dove girare"},{"left":"Cu nesci, arrinesci","right":"Prova a esibirti anche fuori dal tuo quartiere"}],"explanation":"I tre detti danno consigli diversi: osservare, chiedere o tentare qualcosa fuori dal proprio ambiente."},
+            {"kind":"fillBlank","id":"occhi-07","prompt":"La zucca era ammaccata sul lato nascosto. Completa l'immagine che ti invita a controllare meglio.","textWithGap":"Cui accatta havi bisognu centu ___.","options":["occhi","lingua","mari"],"correctOptionIndex":0,"explanation":"Gli occhi rimandano al controllo visivo; la lingua rimanda al chiedere, in un altro proverbio."},
+            {"kind":"guidedTranslation","id":"occhi-08","prompt":"Indica il difetto con «Guarda!», poi dai all'amico il consiglio dei cento occhi.","tokens":["Cui","occhi","Talè!","centu","havi","accatta","bisognu","A prestu!","mari"],"answerTokens":["Talè!","Cui","accatta","havi","bisognu","centu","occhi"],"explanation":"Il richiamo attira l'attenzione; il detto spiega perché vale la pena guardare."}
+          ]
+        },
+        {
+          "id": "c4710006-347d-4c79-9132-96840236d401",
+          "title": "La giuria degli imprevisti",
+          "objective": "Passare da una reazione immediata a un consiglio appropriato, senza confondere i due registri.",
+          "reviewNote": "Riusa i proverbi del sentiero e il primo membro del proverbio storico in Traina, scansione 29. Traina 265: «Cucuzzi marini!» come negazione o dubbio poco cortese; non attribuirgli uso corrente catanese senza revisione. Il senso liquidatorio di «Acqua ravanti e ventu d'arreri» è limitato alla scena di litigio.",
+          "exercises": [
+            {"kind":"choice","id":"giuria-01","prompt":"In una scenetta d'altri tempi un concorrente sostiene di avere cento occhi veri sotto il cappello. Il giudice scuote la testa: «Cucuzzi marini!». Come intendi la battuta?","options":["Come una richiesta di comprare delle zucche","Come un modo brusco di dire che non gli crede","Come un saluto prima di andare via"],"correctOptionIndex":1,"explanation":"Nel vocabolario storico di Traina la formula può esprimere dubbio o negazione con poca cortesia. Qui non sta ordinando da mangiare."},
+            {"kind":"matching","id":"giuria-02","prompt":"Abbina battute e intenzioni: avvertire, sfogarsi o liquidare l'interlocutore.","pairs":[{"left":"Cui accatta havi bisognu centu occhi","right":"Avverti un amico di controllare l'acquisto"},{"left":"Chi camurrìa!","right":"Ti sfoghi dopo aver ricevuto il biglietto sbagliato ancora una volta"},{"left":"Acqua ravanti e ventu d'arreri","right":"Durante una lite qualcuno vuole mandare via l'altra persona"}],"explanation":"Il fastidio è una reazione; il consiglio e il congedo brusco hanno altri effetti sull'interlocutore."},
+            {"kind":"fillBlank","id":"giuria-03","prompt":"Completa il proverbio che invita a chiedere quando la mappa non basta.","textWithGap":"Cu avi ___ passa u mari.","options":["occhi","centu","lingua"],"correctOptionIndex":2,"explanation":"La lingua rappresenta la capacità di parlare e fare domande."},
+            {"kind":"choice","id":"giuria-04","prompt":"Rosa conosce benissimo il percorso, ma ha paura di partecipare alla gara fuori quartiere. Quale risposta parla proprio del suo timore?","options":["Cu avi lingua passa u mari","Cu nesci, arrinesci","Cui accatta havi bisognu centu occhi"],"correctOptionIndex":1,"explanation":"Non le serve orientarsi o comprare qualcosa: le serve il coraggio di provare in un altro ambiente."},
+            {"kind":"guidedTranslation","id":"giuria-05","prompt":"Ricostruisci il motto della squadra: il consiglio per chi non osa provare fuori dal proprio ambiente.","tokens":["mari","nesci,","arrinesci","Cu","occhi"],"answerTokens":["Cu","nesci,","arrinesci"],"explanation":"«Nesci» apre la strada all'immagine di chi esce, «arrinesci» a quella di riuscire."},
+            {"kind":"matching","id":"giuria-06","prompt":"Abbina le battute al tono e alla situazione, non soltanto al significato letterale.","pairs":[{"left":"Cucuzzi marini!","right":"Il giudice della scenetta d'epoca liquida bruscamente un'affermazione"},{"left":"Avaia!","right":"Rosa ride, incredula, quando l'amico esagera"},{"left":"Grazzi!","right":"Hai chiesto aiuto e lo hai ricevuto"}],"explanation":"Due battute possono esprimere dubbio, ma il giudice è brusco mentre Rosa scherza con un amico."},
+            {"kind":"fillBlank","id":"giuria-07","prompt":"Durante una lite, qualcuno usa il detto per chiudere il discorso. Completa con l'espressione che colloca il vento alle spalle.","textWithGap":"Acqua ravanti e ventu ___.","options":["peri peri","d'arreri","a prestu"],"correctOptionIndex":1,"explanation":"«D'arreri» indica da dietro; l'uso brusco dipende dal litigio descritto."},
+            {"kind":"guidedTranslation","id":"giuria-08","prompt":"Il pubblico si è perso. Prima ricordagli il proverbio sul chiedere, poi invita la tua squadra a partire.","tokens":["Cu","mari","passa","Amunìnni!","lingua","occhi","u","avi","A prestu!"],"answerTokens":["Cu","avi","lingua","passa","u","mari","Amunìnni!"],"explanation":"Il detto suggerisce come superare l'ostacolo; l'invito fa muovere chi è con te."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4710000-347d-4c79-9132-96840236d404",
+      "title": "4 · Riconosci le voci",
+      "lessons": [
+        {
+          "id": "c4710007-347d-4c79-9132-96840236d401",
+          "title": "Jukebox senza etichette",
+          "objective": "Riconoscere la funzione di canti di lavoro, ninne nanne e racconti senza imparare un testo a memoria.",
+          "reviewNote": "Association for Cultural Equity, Italian Treasury: Sicily (Lomax e Carpitella, 1954), categorie della raccolta e titolo «I reali di Francia». Scene e annotazioni originali, niente versi né audio d'archivio.",
+          "exercises": [
+            {"kind":"choice","id":"jukebox-01","prompt":"Una scheda dell'archivio parla di una voce sommessa che accompagna un bambino verso il sonno. In quale cassetto va?","options":["Ninne nanne","Canti di lavoro","Racconti cavallereschi"],"correctOptionIndex":0,"explanation":"È l'occasione d'uso, far addormentare un bambino, a indicare la ninna nanna."},
+            {"kind":"matching","id":"jukebox-02","prompt":"Abbina le descrizioni inventate alle categorie documentate nella raccolta siciliana del 1954.","pairs":[{"left":"Ninna nanna","right":"Una voce accompagna il momento di addormentarsi"},{"left":"Canto di lavoro","right":"Una voce accompagna gesti ripetuti durante un lavoro"},{"left":"Racconto di un cuntastorie","right":"Una voce porta avanti le vicende di personaggi davanti a chi ascolta"}],"explanation":"Le categorie si distinguono per situazione e scopo, non per il semplice fatto che si senta una voce."},
+            {"kind":"fillBlank","id":"jukebox-03","prompt":"Luca sta per andare a dormire dopo aver preparato le schede. Salutalo per la notte.","textWithGap":"Bona ___!","options":["sira","notti","prestu"],"correctOptionIndex":1,"explanation":"«Bona notti» si adatta al congedo prima di dormire."},
+            {"kind":"choice","id":"jukebox-04","prompt":"La scheda «I reali di Francia» descrive un narratore che porta avanti le avventure di Orlando. Che cosa ti aspetti?","options":["Un elenco dei prodotti in vendita","Una voce che racconta una vicenda","Solo il ritmo di un lavoro ripetuto"],"correctOptionIndex":1,"explanation":"La scheda della raccolta presenta una narrazione di Roberto Genovese, non una lista di mercato."},
+            {"kind":"guidedTranslation","id":"jukebox-05","prompt":"Prima mostra all'amica l'etichetta giusta richiamando il suo sguardo; poi ringraziala per averla riordinata. Componi «Guarda! Grazie!».","tokens":["Amunìnni!","Grazzi!","Di nenti!","Talè!"],"answerTokens":["Talè!","Grazzi!"],"explanation":"Il richiamo dirige l'attenzione; il ringraziamento riconosce l'aiuto."},
+            {"kind":"matching","id":"jukebox-06","prompt":"Un visitatore osserva il catalogo con Rosa. Abbina le sue battute al momento dello scambio.","pairs":[{"left":"Comu ti chiami?","right":"Vuole sapere il nome di chi ha riordinato le schede"},{"left":"Pi favuri","right":"Chiede con cortesia di vedere la scheda del racconto"},{"left":"Di nenti!","right":"Risponde al grazie dopo aver aiutato"}],"explanation":"La funzione di ciascuna battuta dipende anche da ciò che è appena successo."},
+            {"kind":"fillBlank","id":"jukebox-07","prompt":"Stasera colleghi due persone che non si conoscono. Il saluto apre l'incontro, non il momento di dormire.","textWithGap":"Bona ___!","options":["notti","sira","nenti"],"correctOptionIndex":1,"explanation":"«Bona sira» apre un incontro serale; «Bona notti» fa da congedo prima del sonno."},
+            {"kind":"guidedTranslation","id":"jukebox-08","prompt":"Davanti al gruppo, presentati come Luca e di' da dove vieni: «Mi chiamo Luca. Sono di Catania.».","tokens":["Luca.","di","Mi","Sugnu","carusu","Catania.","chiamu","ti"],"answerTokens":["Mi","chiamu","Luca.","Sugnu","di","Catania."],"explanation":"Il nome e la provenienza sono due informazioni distinte e hanno formule diverse."}
+          ]
+        },
+        {
+          "id": "c4710008-347d-4c79-9132-96840236d401",
+          "title": "Canzone per un cartello ribelle",
+          "objective": "Associare ritmo, occasione e intenzione; riusare i verbi in una scaletta di scena.",
+          "reviewNote": "I canti di lavoro sono documentati nel catalogo ACE Sicily. La scaletta e la filastrocca parlata sono originali per Siculingo, non brani tradizionali. Traina scansione 71: ammuttari (spingere); rivedere uso catanese.",
+          "exercises": [
+            {"kind":"choice","id":"ritmo-01","prompt":"Nella scena inventata, tre amici cantano a tempo mentre spostano cassette leggere. Quale occasione stanno imitando?","options":["La presentazione di un nuovo amico","Il momento di addormentarsi","Un lavoro con gesti ripetuti"],"correctOptionIndex":2,"explanation":"Qui il ritmo accompagna un'azione ripetuta, come nella categoria dei canti di lavoro."},
+            {"kind":"matching","id":"ritmo-02","prompt":"Abbina i verbi della scaletta ai gesti da mimare.","pairs":[{"left":"Ammuttari","right":"Spingere una cassetta vuota"},{"left":"Ammustrari","right":"Mostrare il cartello agli amici"},{"left":"Acchianari","right":"Salire sul primo gradino"}],"explanation":"Bastano piccoli cambiamenti nella parola per indicare movimenti molto diversi."},
+            {"kind":"fillBlank","id":"ritmo-03","prompt":"La cassetta è già tua e non devi farla vedere al pubblico: va spinta dietro il pannello.","textWithGap":"Voce della scaletta: ___.","options":["accattari","ammustrari","ammuttari"],"correctOptionIndex":2,"explanation":"«Ammuttari» è la voce per spingere; non va confusa con «ammustrari»."},
+            {"kind":"choice","id":"ritmo-04","prompt":"L'esercizio dice «Ammustrari», ma l'amico spinge la cassetta. Quale azione sarebbe quella giusta?","options":["Tenerla in vista perché tutti la vedano","Portarla su per una rampa","Lasciarla dietro il pannello"],"correctOptionIndex":0,"explanation":"«Ammustrari» chiede di mostrare; il movimento dell'amico è invece «ammuttari»."},
+            {"kind":"guidedTranslation","id":"ritmo-05","prompt":"Questa è una scaletta, non un ritornello tradizionale: metti «spingere», «salire», «mostrare» nell'ordine indicato, usando gli infiniti.","tokens":["Ammustrari","Accattari","Ammuttari","Acchianari","Amunìnni!"],"answerTokens":["Ammuttari","Acchianari","Ammustrari"],"explanation":"Ogni tessera corrisponde a un gesto distinto, nell'ordine del piccolo numero."},
+            {"kind":"matching","id":"ritmo-06","prompt":"Abbina le reazioni alle tre prove della filastrocca parlata.","pairs":[{"left":"Avaia!","right":"Ridi perché ti dicono che il cartello sa fare il coro"},{"left":"Chi camurrìa!","right":"Sbuffi: per la quarta volta il cartello cade"},{"left":"Amunìnni!","right":"Inviti la squadra a partire per la prova successiva"}],"explanation":"L'umorismo cambia la scena, ma è il tono a darti la battuta giusta."},
+            {"kind":"fillBlank","id":"ritmo-07","prompt":"Non spingere il cartello: alzalo quel tanto che basta perché il compagno legga la scritta.","textWithGap":"La consegna all'infinito è ___.","options":["ammuttari","ammustrari","acchianari"],"correctOptionIndex":1,"explanation":"Il fine è mostrare la scritta, non spostare il cartello né salire."},
+            {"kind":"guidedTranslation","id":"ritmo-08","prompt":"Ricostruisci la filastrocca originale di Rosa, detta al compagno in tre battute: «Guarda! Andiamo in giro! A presto!».","tokens":["A","peri","Talè!","sira!","Amunìnni","peri!","prestu!","Avaia!"],"answerTokens":["Talè!","Amunìnni","peri","peri!","A","prestu!"],"explanation":"Il richiamo, l'invito a girare senza meta e il congedo formano tre battute distinte."}
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c4710000-347d-4c79-9132-96840236d405",
+      "title": "5 · Improvvisa e racconta",
+      "lessons": [
+        {
+          "id": "c4710009-347d-4c79-9132-96840236d401",
+          "title": "Il pupo che ruba la scena",
+          "objective": "Riconoscere ruoli e cogliere dal contesto un cambio di piano nello spettacolo.",
+          "reviewNote": "UNESCO, Opera dei Pupi, scheda 00011: tradizione teatrale, scuola catanese e dialoghi storicamente improvvisati. Nessun testo o immagine di repertorio; scenetta inventata. Verificare le formule riusate.",
+          "exercises": [
+            {"kind":"choice","id":"pupo-01","prompt":"Dietro il teatrino una mano comanda un personaggio di scena. In questo contesto, quale cosa chiami «pupo»?","options":["Il personaggio mosso dal puparo","Il biglietto dello spettatore","Il fondale dipinto"],"correctOptionIndex":0,"explanation":"Nel contesto dell'Opera dei Pupi si tratta del personaggio manovrato, non di un oggetto qualsiasi di scena."},
+            {"kind":"matching","id":"pupo-02","prompt":"Il personaggio entra dalla parte sbagliata. Abbina le battute all'intenzione di chi se ne accorge.","pairs":[{"left":"Talè!","right":"Mostri il punto da cui è entrato"},{"left":"Avaia!","right":"Ridi quando il compagno giura che il pupo ha deciso da solo"},{"left":"Amunìnni!","right":"Inviti tutti a rimettere in moto la prova"}],"explanation":"L'imprevisto permette tre reazioni diverse: richiamo, incredulità o invito all'azione."},
+            {"kind":"fillBlank","id":"pupo-03","prompt":"Il puparo vuole far vedere la sagoma a chi è seduto lontano. Quale azione mette sulla scaletta?","textWithGap":"Azione: ___.","options":["ammuttari","accattari","ammustrari"],"correctOptionIndex":2,"explanation":"Il gesto serve a mostrare; negli esercizi precedenti lo stesso verbo riguardava mappe e cartelli."},
+            {"kind":"choice","id":"pupo-04","prompt":"In prova, Rosa inventa una risposta perché il personaggio ha saltato la sua battuta. Che cosa sta facendo?","options":["Legge una battuta scritta in precedenza","Improvvisa per mandare avanti il dialogo","Chiede di ricominciare lo spettacolo"],"correctOptionIndex":1,"explanation":"Inventare una risposta al momento è improvvisare, pratica documentata nel teatro dei pupi."},
+            {"kind":"guidedTranslation","id":"pupo-05","prompt":"Il personaggio confonde le istruzioni. Ordina gli infiniti: prima mostrare il cartello, poi spingere la cassetta.","tokens":["Acchianari","Ammuttari","Accattari","Ammustrari"],"answerTokens":["Ammustrari","Ammuttari"],"explanation":"Prima serve che il pubblico veda il cartello, poi si sposta la cassetta."},
+            {"kind":"matching","id":"pupo-06","prompt":"Nel dialogo improvvisato ogni battuta deve reggere anche senza il fondale. Abbinala alla situazione.","pairs":[{"left":"Cu nesci, arrinesci","right":"Il personaggio si decide a provare una parte fuori dal suo solito teatrino"},{"left":"Cu avi lingua passa u mari","right":"Il personaggio ha perso il copione e deve chiedere da dove ripartire"},{"left":"Cui accatta havi bisognu centu occhi","right":"Il personaggio controlla la stoffa prima di comprarla"}],"explanation":"Il proverbio diventa comprensibile dal problema che il personaggio sta cercando di risolvere."},
+            {"kind":"fillBlank","id":"pupo-07","prompt":"Il compagno ti fa segno di salire sul gradino dietro il teatro. Completa la voce sulla scaletta.","textWithGap":"Azione: ___.","options":["acchianari","accattari","ammustrari"],"correctOptionIndex":0,"explanation":"Qui il movimento è verso l'alto, non verso la cassa o il pubblico."},
+            {"kind":"guidedTranslation","id":"pupo-08","prompt":"Il pupo che doveva fare il saluto ha perso la battuta. Dilla tu: «Buonasera! Mi chiamo Luca. Piacere!».","tokens":["Mi","sira!","notti!","Luca.","Piaciri!","chiamu","Bona","ti"],"answerTokens":["Bona","sira!","Mi","chiamu","Luca.","Piaciri!"],"explanation":"Ricostruisci un'apertura serale completa: saluto, nome e formula di presentazione."}
+          ]
+        },
+        {
+          "id": "c4710010-347d-4c79-9132-96840236d401",
+          "title": "Finale: il programma sottosopra",
+          "objective": "Risolvere un imprevisto scegliendo parole, registri e risposte da tutte le unità precedenti.",
+          "reviewNote": "Finale originale: riuso di Traina 29, 71, 265, categorie ACE Sicily, Opera dei Pupi UNESCO e formule già viste. Non descrive un evento reale; validare grafia e registro catanese delle battute.",
+          "exercises": [
+            {"kind":"choice","id":"programma-01","prompt":"Il programma della festa è invertito. Sulla prima scheda compare un personaggio mosso dietro un teatrino, sulla seconda una voce che calma un bambino. In che ordine rimetti le etichette?","options":["Ninna nanna, poi canto di lavoro","Racconto di strada, poi spesa","Opera dei Pupi, poi ninna nanna"],"correctOptionIndex":2,"explanation":"Usa gli indizi della scena per distinguere il teatro di figura dalla voce che accompagna il sonno."},
+            {"kind":"matching","id":"programma-02","prompt":"Per rimettere in piedi il programma, abbina ogni azione al compito che serve.","pairs":[{"left":"Accattari","right":"Comprare la zucca usata come insegna"},{"left":"Ammustrari","right":"Far vedere al pubblico l'orario corretto"},{"left":"Ammuttari","right":"Spingere via la cassetta che copre l'ingresso"}],"explanation":"I tre verbi appartengono a compiti vicini nello stesso evento, ma non sono intercambiabili."},
+            {"kind":"fillBlank","id":"programma-03","prompt":"Sul bozzetto c'è un'insegna minuscola a forma di zucchetta. Completa la voce che non indica lo zuccone.","textWithGap":"Talè a ___!","options":["cucuzzedda","cucuzzuni","cucuzza"],"correctOptionIndex":0,"explanation":"«Cucuzzedda» indica le dimensioni ridotte richieste dal bozzetto."},
+            {"kind":"choice","id":"programma-04","prompt":"Avete già controllato l'insegna, ma non sapete dove consegnarla. Due volontari sono lì vicino. Quale proverbio motiva la prossima mossa?","options":["Cui accatta havi bisognu centu occhi","Cu avi lingua passa u mari","Cu nesci, arrinesci"],"correctOptionIndex":1,"explanation":"Non occorre esaminare l'acquisto o tentare un'esibizione altrove: chiedete ai volontari."},
+            {"kind":"guidedTranslation","id":"programma-05","prompt":"Usa le tessere per fare un ingresso cortese al banco: «Buonasera! Scusa. Per favore?». State parlando con un amico.","tokens":["Pi","favuri?","notti!","Scusa.","Bona","sira!","Grazzi!","Di"],"answerTokens":["Bona","sira!","Scusa.","Pi","favuri?"],"explanation":"Saluto e formule di cortesia preparano la domanda, senza anticipare il ringraziamento."},
+            {"kind":"matching","id":"programma-06","prompt":"I volontari vogliono il saluto finale adatto a ciascuna situazione. Abbina la battuta.","pairs":[{"left":"A prestu!","right":"Ci si saluta sapendo che ci si rivedrà presto"},{"left":"Amunìnni!","right":"Si invita la squadra a partire insieme"},{"left":"Di nenti!","right":"Si risponde a chi ha ringraziato per l'aiuto"}],"explanation":"Le frasi possono arrivare tutte a fine scena, ma servono a conversazioni diverse."},
+            {"kind":"fillBlank","id":"programma-07","prompt":"Rosa ride quando il presentatore dice che la zucca ha corretto il programma da sola. Completa la sua reazione.","textWithGap":"___! E sa pure leggere?","options":["Grazzi","Amunìnni","Avaia"],"correctOptionIndex":2,"explanation":"«Avaia!» qui risponde all'esagerazione con incredulità giocosa."},
+            {"kind":"guidedTranslation","id":"programma-08","prompt":"Ultimo turno: la squadra ha risolto l'equivoco. Ringrazia, ascolta la risposta «Di niente!» e chiudi con «A presto!».","tokens":["prestu!","A","Grazzi!","Pi","nenti!","Di","sira!","Amunìnni!"],"answerTokens":["Grazzi!","Di","nenti!","A","prestu!"],"explanation":"Chiudi lo scambio nell'ordine naturale: ringraziamento, risposta, congedo."}
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -8,6 +8,7 @@
     "api:types": "openapi-typescript http://127.0.0.1:5080/openapi/v1.json -o src/shared/api/schema.d.ts",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "node --experimental-strip-types --test",
     "preview": "vite preview"
   },
   "dependencies": {

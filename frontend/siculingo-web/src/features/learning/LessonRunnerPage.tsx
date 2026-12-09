@@ -13,6 +13,7 @@ import {
   type StudentExercise,
   type SubmittedAnswer,
 } from '../../shared/api/accounts'
+import type { LessonSounds } from './lessonSounds'
 
 function toNumber(value: number | string): number {
   return typeof value === 'number' ? value : Number(value)
@@ -20,6 +21,7 @@ function toNumber(value: number | string): number {
 
 type Props = {
   initialAttempt: LessonAttempt
+  sounds: LessonSounds
   onAttemptChanged: (attempt: LessonAttempt) => void
   onCloseToPath: () => void
   onStartNextLesson: (lessonId: string) => Promise<void>
@@ -29,6 +31,7 @@ type Props = {
 
 export default function LessonRunnerPage({
   initialAttempt,
+  sounds,
   onAttemptChanged,
   onCloseToPath,
   onStartNextLesson,
@@ -58,6 +61,7 @@ export default function LessonRunnerPage({
   const [matchedPairs, setMatchedPairs] = useState<Record<string, string>>({})
 
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const completionAnnounced = useRef(false)
   const totalExercises = toNumber(attempt.totalExercises)
   const answeredCount = attempt.recordedAnswers.length
   const allAnswered = answeredCount >= totalExercises
@@ -97,6 +101,20 @@ export default function LessonRunnerPage({
   useEffect(() => {
     headingRef.current?.focus()
   }, [stepIndex, completion])
+
+  useEffect(() => {
+    if (feedback?.isCorrect === true) sounds.play('correct')
+    else if (feedback?.isCorrect === false) {
+      sounds.play(feedback.heartConsumed && toNumber(feedback.hearts.currentHearts) === 0 ? 'heartsEmpty' : 'incorrect')
+    }
+  }, [feedback, sounds])
+
+  useEffect(() => {
+    if (!completion || completionAnnounced.current || attempt.status === 'completed') return
+    completionAnnounced.current = true
+    if (completion.rewards.newlyUnlockedAchievements.length > 0) sounds.play('completed', 'trophy')
+    else sounds.play('completed')
+  }, [attempt.status, completion, sounds])
 
   useEffect(() => {
     if (!exitOpen) return
@@ -190,6 +208,7 @@ export default function LessonRunnerPage({
 
   async function handlePrimaryAction() {
     if (!currentExercise || busy) return
+    sounds.prepare()
     if (feedback) {
       const nextAnswered = toNumber(feedback.answeredCount)
       if (feedback.isReadyToComplete || nextAnswered >= totalExercises) {
@@ -456,7 +475,10 @@ export default function LessonRunnerPage({
         {error && (
           <div className="account-error" role="alert">
             <p>{error}</p>
-            <button type="button" className="account-secondary" disabled={busy} onClick={() => void finalizeLesson(attempt.attemptId)}>
+            <button type="button" className="account-secondary" disabled={busy} onClick={() => {
+              sounds.prepare()
+              void finalizeLesson(attempt.attemptId)
+            }}>
               Riprova a concludere
             </button>
           </div>
@@ -756,7 +778,10 @@ export default function LessonRunnerPage({
         {error && (
           <div className="account-error" role="alert">
             <p>{error}</p>
-            <button type="button" className="account-secondary" disabled={busy} onClick={() => void resyncAttempt()}>
+            <button type="button" className="account-secondary" disabled={busy} onClick={() => {
+              sounds.prepare()
+              void resyncAttempt()
+            }}>
               Sincronizza tentativo
             </button>
           </div>

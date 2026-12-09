@@ -53,6 +53,8 @@ Preview e diagnostica sono caricate solo in sviluppo e non vengono incluse nella
 
 `GET /api/v1/learning/path` richiede accesso e restituisce corso/sezione/unita/lezione ordinati, filtrando i non pubblicati a ogni livello, con stato sequenziale per utente (`completed`, `available`, `locked`) ed eventuale `activeAttempt` in corso. Gli endpoint `/api/v1/learning/*` gestiscono avvio/ripresa/sostituzione tentativo (snapshot immutabile `LessonSnapshotJson`), lettura senza esposizione anticipata delle soluzioni, correzione server-side per i quattro tipi di esercizio (`choice`, `matching`, `guidedTranslation`, `fillBlank`), completamento atomico e idempotente con accredito ricompense e sblocco della lezione successiva, e abbandono esplicito.
 
+- **Effetti sonori:** attivi per impostazione predefinita, si possono disattivare dalla barra superiore anche durante una lezione. La scelta vale per questo browser e non cambia la pronuncia. Il kit originale è sintetizzato nel browser: suona alla conferma di una risposta corretta o errata, al completamento della lezione o del ripasso e quando si ottiene un nuovo trofeo. Perdendo l'ultimo cuore si sente un avviso distinto al posto del suono di errore.
+
 ## Gamification essenziale (XP, livelli, serie e trofei)
 
 - **Ledger XP e anti-farming (`XpLedger`):** ogni accredito usa una chiave univoca `IdempotencyKey` dentro transazione serializzabile. Primo completamento lezione: **+2 XP** per risposta esatta + **+10 XP** lezione. Ripetizione/ripasso: **+5 XP** per ripasso completato fino a **3 ripassi premiati per giornata locale** (`Europe/Rome`), senza riaccredito per singolo esercizio. Bonus **+5 XP** per lezione perfetta (zero errori) e **+5 XP** per la prima lezione completata della giornata locale.
@@ -119,6 +121,7 @@ Con API locale avviata, dalla cartella frontend:
 npm run api:types
 npm run build
 npm run lint
+npm test
 ```
 
 I tipi in `src\shared\api\schema.d.ts` sono generati: non modificarli a mano. TypeScript 5.9.3 e allineato al peer range supportato da `openapi-typescript` 7.13.0.

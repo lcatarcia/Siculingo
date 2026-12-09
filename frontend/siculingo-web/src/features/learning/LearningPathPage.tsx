@@ -17,6 +17,7 @@ import {
 import DashboardSummaryStrip from '../gamification/DashboardSummaryStrip'
 import MissionsPanel from '../gamification/MissionsPanel'
 import LessonRunnerPage from './LessonRunnerPage'
+import type { LessonSounds } from './lessonSounds'
 
 type PathState =
   | { kind: 'loading' }
@@ -42,12 +43,14 @@ function writeUrlAttemptId(attemptId: string | null) {
 
 export default function LearningPathPage({
   account,
+  sounds,
   onExpired,
   onOpenTrophies,
   onOpenProfile,
   onRunnerActiveChange,
 }: {
   account: Account
+  sounds: LessonSounds
   onExpired: () => void
   onOpenTrophies: () => void
   onOpenProfile: () => void
@@ -138,6 +141,7 @@ export default function LearningPathPage({
     setLaunchingId('practice')
     setActionError(null)
     setReplacePrompt(null)
+    sounds.prepare()
     try {
       const attempt = await startPracticeSession(replaceActive)
       writeUrlAttemptId(attempt.attemptId)
@@ -169,6 +173,7 @@ export default function LearningPathPage({
     setLaunchingId(lessonId)
     setActionError(null)
     setReplacePrompt(null)
+    sounds.prepare()
     try {
       const attempt = await startLessonAttempt(lessonId, replaceActive)
       writeUrlAttemptId(attempt.attemptId)
@@ -189,6 +194,7 @@ export default function LearningPathPage({
     setLaunchingId(attemptId)
     setActionError(null)
     setReplacePrompt(null)
+    sounds.prepare()
     try {
       const attempt = await getLessonAttempt(attemptId)
       writeUrlAttemptId(attempt.attemptId)
@@ -207,6 +213,7 @@ export default function LearningPathPage({
         <LessonRunnerPage
           key={activeRunner.attemptId}
           initialAttempt={activeRunner}
+          sounds={sounds}
           onAttemptChanged={updated => setActiveRunner(updated)}
           onCloseToPath={() => {
             writeUrlAttemptId(null)

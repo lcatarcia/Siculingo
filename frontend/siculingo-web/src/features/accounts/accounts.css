@@ -26,8 +26,8 @@
 .account-primary:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 2px; margin-bottom: 2px; }
 .account-primary:disabled { background: #e8e3ee; color: #8c8198; border-color: #d3cadf; }
 .account-secondary { border: 1.5px solid var(--line); border-bottom-width: 3px; color: var(--purple); background: white; }
-.theme-toggle { min-height: 44px; padding: 6px 10px; white-space: nowrap; }
-.theme-toggle[aria-pressed="true"] { border-color: var(--purple); background: var(--purple-soft); }
+.account-preference-toggle { min-height: 44px; padding: 6px 10px; white-space: nowrap; }
+.account-preference-toggle[aria-pressed="true"] { border-color: var(--purple); background: var(--purple-soft); }
 .account-text-button { width: 100%; min-height: 44px; margin-top: 10px; color: var(--purple); font-size: 11px; font-weight: 900; border: 0; background: none; }
 .account-recovery-warning { background: var(--cream); border-radius: 11px; padding: 12px; margin-top: 18px; font: 10px/1.8 Inter, sans-serif; color: #806541; }
 .account-recovery-warning strong { display: block; margin-bottom: 3px; }
@@ -473,7 +473,7 @@
     background: var(--surface-muted);
   }
 
-  .theme-toggle[aria-pressed="true"], .lesson-option-btn.selected, .lesson-token.chosen, .lesson-match-item.active,
+  .account-preference-toggle[aria-pressed="true"], .lesson-option-btn.selected, .lesson-token.chosen, .lesson-match-item.active,
   .lesson-token-tray, .trophy-filter-pill.active, .trophy-rarity-badge, .lesson-report-box, .admin-pill,
   .admin-lesson-row.selected, .leaderboard-rank, .leaderboard-row.self, .social-mini-chip,
   .social-user-card.highlight-incoming, .social-relation-chip.pending {
@@ -495,7 +495,7 @@
   .admin-inline-form, .gamification-xp-pill, .social-user-card.highlight-incoming,
   .gamification-stat-card:hover, .lesson-report-trigger:hover { border-color: var(--line); }
   .gamification-stat-card:hover { background: var(--surface-raised); }
-  .lesson-option-btn.selected .lesson-option-index, .theme-toggle[aria-pressed="true"] { border-color: var(--purple); }
+  .lesson-option-btn.selected .lesson-option-index, .account-preference-toggle[aria-pressed="true"] { border-color: var(--purple); }
 
   .lesson-match-item.paired, .lesson-feedback-bar.correct, .lesson-levelup-badge, .lesson-unlocked-trophies,
   .trophy-card.unlocked, .trophy-card.unlocked .trophy-card-icon, .lesson-report-sent, .admin-pill.published,

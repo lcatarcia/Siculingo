@@ -4,6 +4,7 @@ import AdminConsolePage from '../administration/AdminConsolePage'
 import AchievementsPage from '../gamification/AchievementsPage'
 import ProfileDashboardPage from '../gamification/ProfileDashboardPage'
 import LearningPathPage from '../learning/LearningPathPage'
+import { createLessonSounds } from '../learning/lessonSounds'
 import FriendsPage from '../social/FriendsPage'
 import LeaderboardPage from '../social/LeaderboardPage'
 import AccountForm, { type AccountMode } from './AccountForm'
@@ -21,6 +22,8 @@ type Session = { kind: 'loading' } | { kind: 'guest' } | { kind: 'authenticated'
 type PendingCode = { result: Recovery; recovered: boolean }
 type AppScreen = 'path' | 'leaderboard' | 'friends' | 'trophies' | 'profile' | 'settings' | 'admin'
 
+const SOUND_PREFERENCE = 'siculingo-sound-effects'
+
 export default function AccountApp() {
   const [session, setSession] = useState<Session>({ kind: 'loading' })
   const [mode, setMode] = useState<AccountMode>('login')
@@ -33,8 +36,19 @@ export default function AccountApp() {
   const [runnerActive, setRunnerActive] = useState(false)
   const [legalOpen, setLegalOpen] = useState(false)
   const [darkTheme, setDarkTheme] = useState(() => document.documentElement.dataset.theme === 'dark')
+  const [soundsEnabled, setSoundsEnabled] = useState(() => {
+    try {
+      return localStorage.getItem(SOUND_PREFERENCE) !== 'off'
+    } catch (error) {
+      console.warn('Impossibile leggere la preferenza degli effetti sonori.', error)
+      return true
+    }
+  })
+  const [lessonSounds] = useState(() => createLessonSounds(soundsEnabled))
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+
+  useEffect(() => () => lessonSounds.dispose(), [lessonSounds])
 
   function toggleTheme() {
     const theme = darkTheme ? 'light' : 'dark'
@@ -44,6 +58,17 @@ export default function AccountApp() {
       localStorage.setItem('siculingo-theme', theme)
     } catch (error) {
       console.warn('Impossibile salvare il tema selezionato.', error)
+    }
+  }
+
+  function toggleSounds() {
+    const enabled = !soundsEnabled
+    lessonSounds.setEnabled(enabled)
+    setSoundsEnabled(enabled)
+    try {
+      localStorage.setItem(SOUND_PREFERENCE, enabled ? 'on' : 'off')
+    } catch (error) {
+      console.warn('Impossibile salvare la preferenza degli effetti sonori.', error)
     }
   }
 
@@ -244,9 +269,14 @@ export default function AccountApp() {
         <summary><span aria-hidden="true">{Array.from(session.account.displayName)[0]?.toUpperCase()}</span>{session.account.displayName}</summary>
         <div><p>Accesso: 30 giorni dal login, senza rinnovo automatico.</p><button disabled={busy} onClick={event => { setScreen('profile'); event.currentTarget.closest('details')?.removeAttribute('open') }}>Il tuo profilo</button><button disabled={busy} onClick={event => { setScreen(screen === 'settings' ? 'path' : 'settings'); event.currentTarget.closest('details')?.removeAttribute('open') }}>{screen === 'settings' ? 'Torna a Impara' : 'Impostazioni account'}</button><button disabled={busy} onClick={() => void signOut(false)}>Esci da questo browser</button><button disabled={busy} onClick={() => void signOut(true)}>Esci da tutti i dispositivi</button></div>
       </details>}
-      <button type="button" className="theme-toggle account-secondary" aria-pressed={darkTheme} onClick={toggleTheme}>
+      <button type="button" className="account-preference-toggle account-secondary" aria-pressed={darkTheme} onClick={toggleTheme}>
         Tema scuro
       </button>
+      {session.kind === 'authenticated' && !pendingCode && (
+        <button type="button" className="account-preference-toggle account-secondary" aria-pressed={soundsEnabled} onClick={toggleSounds}>
+          Effetti sonori
+        </button>
+      )}
       {import.meta.env.DEV && session.kind !== 'authenticated' && <a className="account-dev-link" href="/foundation">Stato servizi</a>}
     </header>
     {error && session.kind === 'authenticated' && <div className="account-error account-global-error" role="alert">{error}</div>}
@@ -256,6 +286,7 @@ export default function AccountApp() {
       {screen === 'path' && (
         <LearningPathPage
           account={session.account}
+          sounds={lessonSounds}
           onExpired={expired}
           onOpenTrophies={() => setScreen('trophies')}
           onOpenProfile={() => setScreen('profile')}

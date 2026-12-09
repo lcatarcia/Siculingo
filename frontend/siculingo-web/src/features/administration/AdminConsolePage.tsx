@@ -333,23 +333,24 @@ export default function AdminConsolePage({ account, onExpired }: Props) {
 
   async function handleSaveLexeme(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const form = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const formData = new FormData(form)
     setBusy(true)
     setError(null)
     setNotice(null)
     try {
       await upsertLexeme({
         id: editingLexeme?.id ?? null,
-        headword: String(form.get('headword') ?? ''),
-        meaningIt: String(form.get('meaningIt') ?? ''),
-        usageContext: String(form.get('usageContext') ?? ''),
-        register: String(form.get('register') ?? 'colloquiale'),
-        orthographicVariants: String(form.get('orthographicVariants') ?? '') || null,
-        sourceReference: String(form.get('sourceReference') ?? '') || null,
+        headword: String(formData.get('headword') ?? ''),
+        meaningIt: String(formData.get('meaningIt') ?? ''),
+        usageContext: String(formData.get('usageContext') ?? ''),
+        register: String(formData.get('register') ?? 'colloquiale'),
+        orthographicVariants: String(formData.get('orthographicVariants') ?? '') || null,
+        sourceReference: String(formData.get('sourceReference') ?? '') || null,
         submitForReview: true,
       })
       setEditingLexeme(null)
-      event.currentTarget.reset()
+      form.reset()
       const [items] = await Promise.all([adminLexemes(), refreshCore()])
       setLexemes(items)
       setNotice('Voce del lessico catanese salvata e inviata a revisione.')

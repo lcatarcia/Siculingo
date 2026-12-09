@@ -8,15 +8,11 @@ import { createLessonSounds } from '../learning/lessonSounds'
 import FriendsPage from '../social/FriendsPage'
 import LeaderboardPage from '../social/LeaderboardPage'
 import AccountForm, { type AccountMode } from './AccountForm'
+import InstallAppBanner from './InstallAppBanner'
 import LegalNoticeDialog from './LegalNoticeDialog'
 import RecoveryCard from './RecoveryCard'
 import SettingsPage from './SettingsPage'
 import './accounts.css'
-
-interface BeforeInstallPromptEvent extends Event {
-  prompt: () => Promise<void>
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
-}
 
 type Session = { kind: 'loading' } | { kind: 'guest' } | { kind: 'authenticated'; account: Account } | { kind: 'error'; message: string }
 type PendingCode = { result: Recovery; recovered: boolean }
@@ -46,7 +42,6 @@ export default function AccountApp() {
   })
   const [lessonSounds] = useState(() => createLessonSounds(soundsEnabled))
   const [isOnline, setIsOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true))
-  const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null)
 
   useEffect(() => () => lessonSounds.dispose(), [lessonSounds])
 
@@ -75,21 +70,12 @@ export default function AccountApp() {
   useEffect(() => {
     const onOnline = () => setIsOnline(true)
     const onOffline = () => setIsOnline(false)
-    const onBeforeInstallPrompt = (event: Event) => {
-      event.preventDefault()
-      setInstallPrompt(event as BeforeInstallPromptEvent)
-    }
-    const onAppInstalled = () => setInstallPrompt(null)
 
     window.addEventListener('online', onOnline)
     window.addEventListener('offline', onOffline)
-    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
-    window.addEventListener('appinstalled', onAppInstalled)
     return () => {
       window.removeEventListener('online', onOnline)
       window.removeEventListener('offline', onOffline)
-      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
-      window.removeEventListener('appinstalled', onAppInstalled)
     }
   }, [])
 
@@ -127,13 +113,6 @@ export default function AccountApp() {
     setMode('login')
     setError(null)
     setNotice('Il tuo account e i relativi dati personali sono stati eliminati in modo definitivo.')
-  }
-
-  async function triggerInstall() {
-    if (!installPrompt) return
-    await installPrompt.prompt()
-    await installPrompt.userChoice.catch(() => null)
-    setInstallPrompt(null)
   }
 
   function changeMode(next: AccountMode) {
@@ -279,6 +258,7 @@ export default function AccountApp() {
       )}
       {import.meta.env.DEV && session.kind !== 'authenticated' && <a className="account-dev-link" href="/foundation">Stato servizi</a>}
     </header>
+    <InstallAppBanner visible={isOnline && !runnerActive && !pendingCode} />
     {error && session.kind === 'authenticated' && <div className="account-error account-global-error" role="alert">{error}</div>}
     {session.kind === 'loading' && <main id="main-content" tabIndex={-1} className="account-status" role="status">Un momento, ritroviamo il tuo account…</main>}
     {session.kind === 'error' && <main id="main-content" tabIndex={-1} className="account-status"><h1>Non riusciamo a collegarci.</h1><p role="alert">{session.message}</p><button className="account-secondary" onClick={() => { setSession({ kind: 'loading' }); setRevision(value => value + 1) }}>Riprova</button></main>}
@@ -350,11 +330,6 @@ export default function AccountApp() {
         <button type="button" className="footer-link-btn" onClick={() => setLegalOpen(true)}>
           Informativa privacy e termini beta
         </button>
-        {installPrompt && (
-          <button type="button" className="footer-link-btn" onClick={() => void triggerInstall()}>
-            Installa l’app sul dispositivo
-          </button>
-        )}
       </div>
     </footer>
     {legalOpen && <LegalNoticeDialog onClose={() => setLegalOpen(false)} />}

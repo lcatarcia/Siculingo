@@ -31,6 +31,7 @@ npm run dev
 
 - Applicazione e account: `http://127.0.0.1:5173`.
 - Il pulsante **Tema scuro** nella barra superiore funziona anche senza accesso. La scelta vale per questo browser; il tema chiaro è quello predefinito.
+- Il banner **Installa Siculingo**, sotto la barra superiore, apre la richiesta di installazione del browser oppure mostra i passaggi per iPhone/iPad, Android e computer. Non compare nell’app avviata come installata o durante una lezione. L’installazione richiede HTTPS o localhost; per svolgere le lezioni serve comunque una connessione.
 - Stato servizi, solo in sviluppo: `http://127.0.0.1:5173/foundation`.
 - Prototipo visivo storico (Tappa 1, varianti A/B/C): archiviato fuori da `main` sul branch dedicato [`prototype/visual-guide`](https://github.com/lcatarcia/Siculingo/tree/prototype/visual-guide).
 - API: `http://127.0.0.1:5080/api/v1/system/status`.

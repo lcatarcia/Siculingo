@@ -49,11 +49,11 @@ public sealed class PilotDraftTests
     }
 
     [Theory]
-    [InlineData("01-saluti-in-giro.json", 1)]
-    [InlineData("02-presentazioni.json", 2)]
-    [InlineData("03-reazioni.json", 3)]
-    [InlineData("06-proverbi.json", 6)]
-    public async Task Revised_lessons_are_valid_editorial_payloads(string fileName, int step)
+    [InlineData("01-saluti-in-giro.json", 1, 4)]
+    [InlineData("02-presentazioni.json", 2, 4)]
+    [InlineData("03-reazioni.json", 3, 4)]
+    [InlineData("06-proverbi.json", 6, 0)]
+    public async Task Revised_lessons_are_valid_editorial_payloads(string fileName, int step, int pronunciationCount)
     {
         var lesson = PilotDraft.ParseLesson(await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "Fixtures", "Editorial", fileName)));
@@ -63,7 +63,9 @@ public sealed class PilotDraftTests
         else
             Assert.DoesNotContain(approvedPilot.Lessons, original => original.Id == lesson.Id);
 
-        Assert.Equal(4, lesson.Exercises.Select(exercise => exercise.GetType()).Distinct().Count());
+        Assert.Equal(4, lesson.Exercises.Where(exercise => exercise is not PronunciationDraft)
+            .Select(exercise => exercise.GetType()).Distinct().Count());
+        Assert.Equal(pronunciationCount, lesson.Exercises.OfType<PronunciationDraft>().Count());
     }
 
     private static Task<string> ReadDraft() =>

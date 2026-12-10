@@ -49,24 +49,67 @@ public sealed class PilotDraftTests
     }
 
     [Theory]
-    [InlineData("01-saluti-in-giro.json", 1, 4)]
-    [InlineData("02-presentazioni.json", 2, 4)]
-    [InlineData("03-reazioni.json", 3, 4)]
-    [InlineData("06-proverbi.json", 6, 0)]
-    public async Task Revised_lessons_are_valid_editorial_payloads(string fileName, int step, int pronunciationCount)
+    [InlineData("01-saluti-in-giro.json", 1)]
+    [InlineData("02-presentazioni.json", 2)]
+    [InlineData("03-reazioni.json", 3)]
+    public async Task Audio_lessons_pair_every_clip_with_a_dictation_and_a_context_exercise(string fileName, int step)
     {
         var lesson = PilotDraft.ParseLesson(await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "Fixtures", "Editorial", fileName)));
         var approvedPilot = PilotDraft.Parse(await ReadDraft());
-        if (step <= approvedPilot.Lessons.Count)
-            Assert.Equal(approvedPilot.Lessons[step - 1].Id, lesson.Id);
-        else
-            Assert.DoesNotContain(approvedPilot.Lessons, original => original.Id == lesson.Id);
+        Assert.Equal(approvedPilot.Lessons[step - 1].Id, lesson.Id);
+        Assert.Equal(8, lesson.Exercises.Count);
 
-        Assert.Equal(4, lesson.Exercises.Where(exercise => exercise is not PronunciationDraft)
-            .Select(exercise => exercise.GetType()).Distinct().Count());
-        Assert.Equal(pronunciationCount, lesson.Exercises.OfType<PronunciationDraft>().Count());
+        var dictations = lesson.Exercises.OfType<DictationDraft>().ToList();
+        var contexts = lesson.Exercises.OfType<AudioContextDraft>().ToList();
+        Assert.Equal(4, dictations.Count);
+        Assert.Equal(4, contexts.Count);
+        Assert.Equal(dictations.Select(item => item.AudioId).Order(), contexts.Select(item => item.AudioId).Order());
+        var expectedClips = Enumerable.Range((step - 1) * 4 + 1, 4).Select(number => $"CAT-{number:00}");
+        Assert.Equal(expectedClips, dictations.Select(item => item.AudioId).Order());
+        Assert.All(dictations, dictation =>
+            Assert.Equal(dictation.Phrase, contexts.Single(context => context.AudioId == dictation.AudioId).Phrase));
+        Assert.All(dictations, dictation =>
+            Assert.True(lesson.Exercises.ToList().FindIndex(item => item.Id == dictation.Id)
+                < lesson.Exercises.ToList().FindIndex(item => item is AudioContextDraft context && context.AudioId == dictation.AudioId)));
     }
+
+    [Fact]
+    public async Task Proverbs_lesson_is_a_valid_editorial_payload()
+    {
+        var lesson = PilotDraft.ParseLesson(await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "Editorial", "06-proverbi.json")));
+        Assert.DoesNotContain(approvedPilotIds(await ReadDraft()), id => id == lesson.Id);
+        Assert.Equal(4, lesson.Exercises.Select(exercise => exercise.GetType()).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Legacy_pronunciation_lessons_remain_readable()
+    {
+        var lesson = PilotDraft.ParseLesson(await File.ReadAllTextAsync(
+            Path.Combine(AppContext.BaseDirectory, "Fixtures", "legacy-pronunciation-lesson.json")));
+        Assert.Equal(4, lesson.Exercises.OfType<PronunciationDraft>().Count());
+    }
+
+    [Theory]
+    [InlineData("Talè!", "tale", true)]
+    [InlineData("Accussì accussì. E tu?", "  ACCUSSI   accussi e TU ", true)]
+    [InlineData("Amunìnni peri peri!", "amunìnni, peri peri", true)]
+    [InlineData("Staju beni", "stajubeni", false)]
+    [InlineData("Staju beni", "staju", false)]
+    [InlineData("Staju beni", "", false)]
+    [InlineData("Staju beni", "?!", false)]
+    public void Dictation_ignores_case_accents_punctuation_and_spaces_only(string phrase, string answer, bool expected) =>
+        Assert.Equal(expected, DictationText.Matches(phrase, answer));
+
+    [Theory]
+    [InlineData("../secret")]
+    [InlineData("CAT 01")]
+    [InlineData("")]
+    public void Audio_ids_cannot_escape_the_reference_directory(string audioId) =>
+        Assert.False(AudioClip.ValidId(audioId));
+
+    private static IEnumerable<Guid> approvedPilotIds(string json) => PilotDraft.Parse(json).Lessons.Select(lesson => lesson.Id);
 
     private static Task<string> ReadDraft() =>
         File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "pilot-greetings.v1.json"));

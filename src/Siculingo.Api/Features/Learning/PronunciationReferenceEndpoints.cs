@@ -25,12 +25,64 @@ internal static class PronunciationReferenceEndpoints
         [("stare-voce-04", "Accussì accussì. E tu?")] = "CAT-12"
     };
 
-    internal static void MapPronunciationReferences(this RouteGroupBuilder group) =>
+    internal static void MapPronunciationReferences(this RouteGroupBuilder group)
+    {
         group.MapGet("/attempts/{attemptId:guid}/exercises/{exerciseId}/reference-audio", GetReferenceAudio)
             .WithName("GetPronunciationReferenceAudio")
             .Produces(StatusCodes.Status200OK, contentType: "audio/mpeg")
             .Produces(StatusCodes.Status206PartialContent, contentType: "audio/mpeg")
             .ProducesProblem(401).ProducesProblem(404);
+        group.MapGet("/attempts/{attemptId:guid}/exercises/{exerciseId}/audio", GetExerciseAudio)
+            .WithName("GetExerciseAudio")
+            .Produces(StatusCodes.Status200OK, contentType: "audio/mpeg")
+            .Produces(StatusCodes.Status206PartialContent, contentType: "audio/mpeg")
+            .ProducesProblem(401).ProducesProblem(404);
+    }
+
+    private static async Task<IResult> GetExerciseAudio(Guid attemptId, string exerciseId, ClaimsPrincipal principal,
+        SiculingoDbContext db, IConfiguration configuration, IWebHostEnvironment environment, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+            return TypedResults.Unauthorized();
+
+        var directory = ResolveDirectory(configuration, environment);
+        if (directory is null)
+            return Unavailable();
+
+        var snapshotJson = await db.LessonAttempts.AsNoTracking()
+            .Where(attempt => attempt.Id == attemptId && attempt.UserId == userId)
+            .Select(attempt => attempt.LessonSnapshotJson)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (snapshotJson is null)
+            return Unavailable();
+
+        var audioId = PilotDraft.ParseLesson(snapshotJson).Exercises
+            .Where(item => item.Id == exerciseId)
+            .Select(item => item switch
+            {
+                DictationDraft dictation => dictation.AudioId,
+                AudioContextDraft context => context.AudioId,
+                _ => null
+            })
+            .FirstOrDefault();
+        if (!AudioClip.ValidId(audioId))
+            return Unavailable();
+
+        var path = Path.Combine(directory, $"{audioId}.mp3");
+        return File.Exists(path) ? TypedResults.PhysicalFile(path, "audio/mpeg", enableRangeProcessing: true) : Unavailable();
+    }
+
+    private static string? ResolveDirectory(IConfiguration configuration, IWebHostEnvironment environment)
+    {
+        var directory = configuration["Pronunciation:ReferenceDirectory"];
+        if (string.IsNullOrWhiteSpace(directory))
+            return null;
+        if (!Path.IsPathFullyQualified(directory)
+            || (environment.WebRootPath is { Length: > 0 } webRoot
+                && IsWithinDirectory(webRoot, directory)))
+            throw new InvalidOperationException("The pronunciation reference directory must be absolute and outside the public web root.");
+        return directory;
+    }
 
     private static async Task<IResult> GetReferenceAudio(Guid attemptId, string exerciseId, ClaimsPrincipal principal,
         SiculingoDbContext db, IConfiguration configuration, IWebHostEnvironment environment, CancellationToken cancellationToken)
@@ -38,14 +90,9 @@ internal static class PronunciationReferenceEndpoints
         if (!Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
             return TypedResults.Unauthorized();
 
-        var directory = configuration["Pronunciation:ReferenceDirectory"];
-        if (string.IsNullOrWhiteSpace(directory))
+        var directory = ResolveDirectory(configuration, environment);
+        if (directory is null)
             return Unavailable();
-        if (!Path.IsPathFullyQualified(directory)
-            || (environment.WebRootPath is { Length: > 0 } webRoot
-                && IsWithinDirectory(webRoot, directory)))
-            throw new InvalidOperationException("The pronunciation reference directory must be absolute and outside the public web root.");
-
         var snapshotJson = await db.LessonAttempts.AsNoTracking()
             .Where(attempt => attempt.Id == attemptId && attempt.UserId == userId &&
                 attempt.Answers.Any(answer => answer.ExerciseId == exerciseId && answer.IsCorrect == false))

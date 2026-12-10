@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -68,6 +70,8 @@ public sealed record PilotLessonDraft(Guid Id, string Title, string Objective, s
 [JsonDerivedType(typeof(TranslationDraft), "guidedTranslation")]
 [JsonDerivedType(typeof(FillBlankDraft), "fillBlank")]
 [JsonDerivedType(typeof(PronunciationDraft), "pronunciation")]
+[JsonDerivedType(typeof(DictationDraft), "dictation")]
+[JsonDerivedType(typeof(AudioContextDraft), "audioContext")]
 public abstract record ExerciseDraft(string Id, string Prompt, string Explanation)
 {
     internal abstract bool IsValid();
@@ -118,4 +122,66 @@ public sealed record PronunciationDraft(string Id, string Prompt, string Explana
     List<string> WrittenOptions, int CorrectOptionIndex) : ExerciseDraft(Id, Prompt, Explanation)
 {
     internal override bool IsValid() => PilotDraft.ValidText(Phrase) && ValidOptions(WrittenOptions, CorrectOptionIndex);
+}
+
+/// <summary>Listen to a recorded phrase and write every word. The written fallback rebuilds the phrase from tiles.</summary>
+public sealed record DictationDraft(string Id, string Prompt, string Explanation, string AudioId, string Phrase,
+    string Meaning, List<string> Distractors) : ExerciseDraft(Id, Prompt, Explanation)
+{
+    public const int MaxAnswerLength = 200;
+
+    [JsonIgnore]
+    public List<string> AnswerWords => DictationText.Words(Phrase);
+
+    [JsonIgnore]
+    public List<string> Tiles => [.. AnswerWords, .. Distractors];
+
+    internal override bool IsValid()
+    {
+        if (!AudioClip.ValidId(AudioId) || !PilotDraft.ValidText(Phrase, MaxAnswerLength) || !PilotDraft.ValidText(Meaning, 200)
+            || Distractors is not { Count: <= 6 } || !Distractors.All(value => PilotDraft.ValidText(value, 40)))
+            return false;
+        var words = AnswerWords;
+        if (words.Count is < 1 or > 10 || DictationText.Normalize(Phrase).Length == 0 || words.Count + Distractors.Count > 16)
+            return false;
+        var normalizedWords = words.Select(DictationText.Normalize).ToHashSet(StringComparer.Ordinal);
+        return Distractors.Select(DictationText.Normalize).All(value => value.Length > 0 && !normalizedWords.Contains(value));
+    }
+}
+
+/// <summary>Listen to a recorded phrase and choose where and when it would be said. The written fallback shows the phrase.</summary>
+public sealed record AudioContextDraft(string Id, string Prompt, string Explanation, string AudioId, string Phrase,
+    List<string> Options, int CorrectOptionIndex) : ExerciseDraft(Id, Prompt, Explanation)
+{
+    internal override bool IsValid() => AudioClip.ValidId(AudioId) && PilotDraft.ValidText(Phrase, 200)
+        && ValidOptions(Options, CorrectOptionIndex);
+}
+
+public static class AudioClip
+{
+    public static bool ValidId(string? id) =>
+        id is { Length: >= 1 and <= 32 } && char.IsAsciiLetterOrDigit(id[0])
+        && id.All(character => char.IsAsciiLetterOrDigit(character) || character == '-');
+}
+
+public static class DictationText
+{
+    public static List<string> Words(string phrase) =>
+        phrase.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+
+    /// <summary>Ignores case, accents, punctuation and repeated spaces; word boundaries still matter.</summary>
+    public static string Normalize(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        foreach (var character in text.Normalize(NormalizationForm.FormD))
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(character) == UnicodeCategory.NonSpacingMark || character is '\'' or '’' or 'ʼ')
+                continue;
+            builder.Append(char.IsLetterOrDigit(character) ? char.ToLowerInvariant(character) : ' ');
+        }
+        return string.Join(' ', builder.ToString().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    public static bool Matches(string phrase, string answer) =>
+        Normalize(answer) is { Length: > 0 } normalized && normalized == Normalize(phrase);
 }

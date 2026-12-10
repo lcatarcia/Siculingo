@@ -272,6 +272,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/learning/attempts/{attemptId}/exercises/{exerciseId}/audio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["GetExerciseAudio"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/learning/lessons/{lessonId}/attempts": {
         parameters: {
             query?: never;
@@ -647,7 +663,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ListMyReports"];
+        get: operations["ListMyExerciseReports"];
         put?: never;
         post?: never;
         delete?: never;
@@ -665,7 +681,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["AcknowledgeMyReports"];
+        post: operations["AcknowledgeMyExerciseReports"];
         delete?: never;
         options?: never;
         head?: never;
@@ -784,6 +800,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ListUserReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{reportId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ResolveUserReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/path-drafts/detti-di-catania": {
         parameters: {
             query?: never;
@@ -858,38 +906,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["ReviewLinguisticLexeme"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/reports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["ListUserReports"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/admin/reports/{reportId}/resolve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["ResolveUserReport"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1012,6 +1028,9 @@ export interface components {
             /** Format: int32 */
             progressPercent: number | string;
         };
+        AcknowledgeReportsRequest: {
+            reportIds: null | string[];
+        };
         ActiveLessonRef: {
             /** Format: uuid */
             attemptId: string;
@@ -1082,32 +1101,6 @@ export interface components {
             /** Format: date-time */
             resolvedAtUtc: null | string;
             targetExercise: null | components["schemas"]["ReportedExerciseDto"];
-        };
-        ReportedExerciseDto: {
-            kind: string;
-            prompt: string;
-            details: string[];
-            explanation: string;
-        };
-        MyReportDto: {
-            /** Format: uuid */
-            id: string;
-            status: string;
-            reasonCategory: string;
-            lessonTitle: null | string;
-            message: string;
-            resolutionNote: null | string;
-            /** Format: date-time */
-            createdAtUtc: string;
-            /** Format: date-time */
-            resolvedAtUtc: null | string;
-            needsAcknowledgement: boolean;
-        };
-        MyReportListResponse: {
-            items: components["schemas"]["MyReportDto"][];
-        };
-        AcknowledgeReportsRequest: {
-            reportIds: null | string[];
         };
         AdminReportListResponse: {
             items: components["schemas"]["AdminReportDto"][];
@@ -1275,13 +1268,36 @@ export interface components {
             /** Format: int32 */
             openReportsCount: number | string;
         };
-        ExerciseDraft: components["schemas"]["ExerciseDraftChoiceDraft"] | components["schemas"]["ExerciseDraftMatchingDraft"] | components["schemas"]["ExerciseDraftTranslationDraft"] | components["schemas"]["ExerciseDraftFillBlankDraft"] | components["schemas"]["ExerciseDraftPronunciationDraft"];
+        ExerciseDraft: components["schemas"]["ExerciseDraftChoiceDraft"] | components["schemas"]["ExerciseDraftMatchingDraft"] | components["schemas"]["ExerciseDraftTranslationDraft"] | components["schemas"]["ExerciseDraftFillBlankDraft"] | components["schemas"]["ExerciseDraftPronunciationDraft"] | components["schemas"]["ExerciseDraftDictationDraft"] | components["schemas"]["ExerciseDraftAudioContextDraft"];
+        ExerciseDraftAudioContextDraft: {
+            /** @enum {string} */
+            kind?: "audioContext";
+            audioId: string;
+            phrase: string;
+            options: string[];
+            /** Format: int32 */
+            correctOptionIndex: number | string;
+            id: string;
+            prompt: string;
+            explanation: string;
+        };
         ExerciseDraftChoiceDraft: {
             /** @enum {string} */
             kind?: "choice";
             options: string[];
             /** Format: int32 */
             correctOptionIndex: number | string;
+            id: string;
+            prompt: string;
+            explanation: string;
+        };
+        ExerciseDraftDictationDraft: {
+            /** @enum {string} */
+            kind?: "dictation";
+            audioId: string;
+            phrase: string;
+            meaning: string;
+            distractors: string[];
             id: string;
             prompt: string;
             explanation: string;
@@ -1621,6 +1637,23 @@ export interface components {
             completedAtUtc: null | string;
             periodStartLocal: string;
         };
+        MyReportDto: {
+            /** Format: uuid */
+            id: string;
+            status: string;
+            reasonCategory: string;
+            lessonTitle: null | string;
+            message: string;
+            resolutionNote: null | string;
+            /** Format: date-time */
+            createdAtUtc: string;
+            /** Format: date-time */
+            resolvedAtUtc: null | string;
+            needsAcknowledgement: boolean;
+        };
+        MyReportListResponse: {
+            items: components["schemas"]["MyReportDto"][];
+        };
         PilotLessonDraft: {
             /** Format: uuid */
             id: string;
@@ -1780,6 +1813,12 @@ export interface components {
             /** Format: date-time */
             createdAtUtc: string;
         };
+        ReportedExerciseDto: {
+            kind: string;
+            prompt: string;
+            details: string[];
+            explanation: string;
+        };
         ResolveUserReportRequest: {
             status: string;
             resolutionNote: null | string;
@@ -1831,11 +1870,27 @@ export interface components {
             /** @default false */
             replaceActive: boolean;
         };
-        StudentExerciseDto: components["schemas"]["StudentExerciseDtoStudentChoiceExercise"] | components["schemas"]["StudentExerciseDtoStudentMatchingExercise"] | components["schemas"]["StudentExerciseDtoStudentGuidedTranslationExercise"] | components["schemas"]["StudentExerciseDtoStudentFillBlankExercise"] | components["schemas"]["StudentExerciseDtoStudentPronunciationExercise"];
+        StudentExerciseDto: components["schemas"]["StudentExerciseDtoStudentChoiceExercise"] | components["schemas"]["StudentExerciseDtoStudentMatchingExercise"] | components["schemas"]["StudentExerciseDtoStudentGuidedTranslationExercise"] | components["schemas"]["StudentExerciseDtoStudentFillBlankExercise"] | components["schemas"]["StudentExerciseDtoStudentPronunciationExercise"] | components["schemas"]["StudentExerciseDtoStudentDictationExercise"] | components["schemas"]["StudentExerciseDtoStudentAudioContextExercise"];
+        StudentExerciseDtoStudentAudioContextExercise: {
+            /** @enum {string} */
+            kind?: "audioContext";
+            phrase: string;
+            options: string[];
+            id: string;
+            prompt: string;
+        };
         StudentExerciseDtoStudentChoiceExercise: {
             /** @enum {string} */
             kind?: "choice";
             options: string[];
+            id: string;
+            prompt: string;
+        };
+        StudentExerciseDtoStudentDictationExercise: {
+            /** @enum {string} */
+            kind?: "dictation";
+            meaning: string;
+            tiles: string[];
             id: string;
             prompt: string;
         };
@@ -1896,12 +1951,28 @@ export interface components {
         SubmitReviewRequest: {
             note?: null | string;
         };
-        SubmittedExerciseAnswer: components["schemas"]["SubmittedExerciseAnswerChoiceAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerMatchingAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerGuidedTranslationAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerFillBlankAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerPronunciationOralSubmission"] | components["schemas"]["SubmittedExerciseAnswerPronunciationWrittenSubmission"];
+        SubmittedExerciseAnswer: components["schemas"]["SubmittedExerciseAnswerChoiceAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerMatchingAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerGuidedTranslationAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerFillBlankAnswerSubmission"] | components["schemas"]["SubmittedExerciseAnswerPronunciationOralSubmission"] | components["schemas"]["SubmittedExerciseAnswerPronunciationWrittenSubmission"] | components["schemas"]["SubmittedExerciseAnswerDictationTextSubmission"] | components["schemas"]["SubmittedExerciseAnswerDictationWrittenSubmission"] | components["schemas"]["SubmittedExerciseAnswerAudioContextAnswerSubmission"];
+        SubmittedExerciseAnswerAudioContextAnswerSubmission: {
+            /** @enum {string} */
+            kind?: "audioContext";
+            /** Format: int32 */
+            selectedOptionIndex: number | string;
+        };
         SubmittedExerciseAnswerChoiceAnswerSubmission: {
             /** @enum {string} */
             kind?: "choice";
             /** Format: int32 */
             selectedOptionIndex: number | string;
+        };
+        SubmittedExerciseAnswerDictationTextSubmission: {
+            /** @enum {string} */
+            kind?: "dictationText";
+            text: string;
+        };
+        SubmittedExerciseAnswerDictationWrittenSubmission: {
+            /** @enum {string} */
+            kind?: "dictationWritten";
+            selectedTokens: string[];
         };
         SubmittedExerciseAnswerFillBlankAnswerSubmission: {
             /** @enum {string} */
@@ -2613,6 +2684,52 @@ export interface operations {
         };
     };
     GetPronunciationReferenceAudio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attemptId: string;
+                exerciseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Partial Content */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetExerciseAudio: {
         parameters: {
             query?: never;
             header?: never;
@@ -3870,7 +3987,7 @@ export interface operations {
             };
         };
     };
-    ListMyReports: {
+    ListMyExerciseReports: {
         parameters: {
             query?: never;
             header?: never;
@@ -3893,11 +4010,13 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
-    AcknowledgeMyReports: {
+    AcknowledgeMyExerciseReports: {
         parameters: {
             query?: never;
             header?: never;
@@ -3931,7 +4050,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
             };
         };
     };
@@ -4344,6 +4474,108 @@ export interface operations {
             };
         };
     };
+    ListUserReports: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ResolveUserReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reportId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveUserReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportDto"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     ImportDettiDiCataniaDrafts: {
         parameters: {
             query?: never;
@@ -4582,108 +4814,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LinguisticLexemeDto"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ListUserReports: {
-        parameters: {
-            query?: {
-                status?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminReportListResponse"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
-    ResolveUserReport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                reportId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ResolveUserReportRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AdminReportDto"];
                 };
             };
             /** @description Bad Request */

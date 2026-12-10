@@ -64,6 +64,12 @@ internal static class ReportedExerciseContext
         PronunciationDraft pronunciation => new("pronunciation", pronunciation.Prompt,
             [$"Frase: {pronunciation.Phrase}", .. Options(pronunciation.WrittenOptions, pronunciation.CorrectOptionIndex)],
             pronunciation.Explanation),
+        DictationDraft dictation => new("dictation", dictation.Prompt,
+            [$"Frase da scrivere: {dictation.Phrase}", $"Significato: {dictation.Meaning}",
+             $"Parole disponibili: {string.Join(" · ", dictation.Tiles)}"], dictation.Explanation),
+        AudioContextDraft audioContext => new("audioContext", audioContext.Prompt,
+            [$"Frase: {audioContext.Phrase}", .. Options(audioContext.Options, audioContext.CorrectOptionIndex)],
+            audioContext.Explanation),
         _ => new("unknown", exercise.Prompt, [], exercise.Explanation)
     };
 

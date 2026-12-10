@@ -372,9 +372,7 @@ public sealed class AdminContentAndModerationTests : IAsyncLifetime
                 ["Hearts:ConsumptionEnabled"] = "true"
             },
             existingConnectionString: factory.ConnectionString);
-        var files = new[] { "01-saluti-in-giro.json", "02-presentazioni.json", "03-reazioni.json" };
-        var drafts = await Task.WhenAll(files.Select(file =>
-            File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "Editorial", file))));
+        var drafts = new[] { await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Fixtures", "legacy-pronunciation-lesson.json")) };
         foreach (var draft in drafts.Select(PilotDraft.ParseLesson))
         {
             Assert.Equal(12, draft.Exercises.Count);
@@ -496,6 +494,106 @@ public sealed class AdminContentAndModerationTests : IAsyncLifetime
             .Select(answer => answer.SubmittedPayloadJson).SingleAsync();
         var stored = System.Text.Json.JsonSerializer.Deserialize<SubmittedExerciseAnswer>(storedPayload, PilotDraft.JsonOptions);
         Assert.Null(Assert.IsType<PronunciationOralSubmission>(stored).Features);
+    }
+
+    [Fact]
+    public async Task Audio_lessons_serve_audio_before_answering_and_grade_dictation_and_context()
+    {
+        var audioDirectory = Directory.CreateTempSubdirectory("siculingo-audio-");
+        try
+        {
+            byte[] audioBytes = [73, 68, 51, 4, 0, 0, 0, 0, 0, 0];
+            await File.WriteAllBytesAsync(Path.Combine(audioDirectory.FullName, "CAT-01.mp3"), audioBytes);
+            await using var audioFactory = new DatabaseApiFactory(clock,
+                extraConfiguration: new Dictionary<string, string?> { ["Pronunciation:ReferenceDirectory"] = audioDirectory.FullName },
+                existingConnectionString: factory.ConnectionString);
+            var lessonJson = await File.ReadAllTextAsync(
+                Path.Combine(AppContext.BaseDirectory, "Fixtures", "Editorial", "01-saluti-in-giro.json"));
+            var lesson = PilotDraft.ParseLesson(lessonJson);
+
+            using var admin = Client(audioFactory);
+            using var student = Client(audioFactory);
+            using var other = Client(audioFactory);
+            using var anonymous = Client(audioFactory);
+            await RegisterAsync(admin, "admin_ascolto");
+            await GrantRoleViaCliAsync("admin_ascolto:Admin");
+            await LoginAsync(admin, "admin_ascolto");
+            await RegisterAsync(student, "alunno_ascolto");
+            await RegisterAsync(other, "altro_ascolto");
+            var adminUrl = $"/api/v1/admin/lessons/{Lesson1Id}";
+            using var saved = await PostCsrfAsync(admin, $"{adminUrl}/draft", new SaveLessonDraftRequest(lessonJson, "", ""));
+            saved.EnsureSuccessStatusCode();
+            using var approved = await PostCsrfAsync(admin, $"{adminUrl}/review", new ReviewLessonRequest(true, "Approvato per la prova"));
+            approved.EnsureSuccessStatusCode();
+            using var published = await PostCsrfAsync(admin, $"{adminUrl}/publish", new { });
+            published.EnsureSuccessStatusCode();
+
+            using var started = await PostCsrfAsync(student, $"/api/v1/learning/lessons/{Lesson1Id}/attempts", new StartLessonAttemptRequest());
+            started.EnsureSuccessStatusCode();
+            var rawAttempt = await started.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("correctOptionIndex", rawAttempt, StringComparison.OrdinalIgnoreCase);
+            var attempt = (await started.Content.ReadFromJsonAsync<LessonAttemptResponse>())!;
+            var attemptUrl = $"/api/v1/learning/attempts/{attempt.AttemptId}";
+            Assert.Equal(lesson.Exercises.Count, attempt.Exercises.Count);
+
+            var firstDictation = Assert.IsType<StudentDictationExercise>(attempt.Exercises[0]);
+            Assert.Equal("Guarda!", firstDictation.Meaning);
+            Assert.Contains("Talè!", firstDictation.Tiles);
+            Assert.False(System.Text.Json.JsonSerializer.Serialize(firstDictation, PilotDraft.JsonOptions)
+                .Contains("phrase", StringComparison.OrdinalIgnoreCase));
+
+            var audioUrl = $"{attemptUrl}/exercises/{firstDictation.Id}/audio";
+            using var notSignedIn = await anonymous.GetAsync(audioUrl);
+            Assert.Equal(HttpStatusCode.Unauthorized, notSignedIn.StatusCode);
+            using var foreign = await other.GetAsync(audioUrl);
+            Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+            using var rangeRequest = new HttpRequestMessage(HttpMethod.Get, audioUrl);
+            rangeRequest.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 2);
+            using var audio = await student.SendAsync(rangeRequest);
+            Assert.Equal(HttpStatusCode.PartialContent, audio.StatusCode);
+            Assert.Equal("audio/mpeg", audio.Content.Headers.ContentType?.MediaType);
+            Assert.True(audio.Headers.CacheControl?.NoStore);
+            Assert.Equal(audioBytes[..3], await audio.Content.ReadAsByteArrayAsync());
+            using var missingFile = await student.GetAsync($"{attemptUrl}/exercises/{attempt.Exercises[1].Id}/audio");
+            Assert.Equal(HttpStatusCode.NotFound, missingFile.StatusCode);
+
+            async Task<ExerciseSubmissionResponse> Submit(string id, SubmittedExerciseAnswer answer)
+            {
+                using var response = await PostCsrfAsync(student, $"{attemptUrl}/answers", new SubmitExerciseAnswerRequest(id, answer));
+                response.EnsureSuccessStatusCode();
+                return (await response.Content.ReadFromJsonAsync<ExerciseSubmissionResponse>())!;
+            }
+
+            using var empty = await PostCsrfAsync(student, $"{attemptUrl}/answers",
+                new SubmitExerciseAnswerRequest(firstDictation.Id, new DictationTextSubmission("  ")));
+            Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
+            using var foreignTile = await PostCsrfAsync(student, $"{attemptUrl}/answers",
+                new SubmitExerciseAnswerRequest(firstDictation.Id, new DictationWrittenSubmission(["assente"])));
+            Assert.Equal(HttpStatusCode.BadRequest, foreignTile.StatusCode);
+
+            Assert.True((await Submit(firstDictation.Id, new DictationTextSubmission("tale"))).IsCorrect);
+            var secondDraft = Assert.IsType<DictationDraft>(lesson.Exercises[1]);
+            Assert.True((await Submit(secondDraft.Id, new DictationWrittenSubmission(secondDraft.AnswerWords))).IsCorrect);
+            var context = Assert.IsType<AudioContextDraft>(lesson.Exercises[2]);
+            var wrongContext = await Submit(context.Id, new AudioContextAnswerSubmission((context.CorrectOptionIndex + 1) % context.Options.Count));
+            Assert.False(wrongContext.IsCorrect);
+            foreach (var exercise in lesson.Exercises.Skip(3))
+            {
+                var answer = exercise switch
+                {
+                    DictationDraft dictation => (SubmittedExerciseAnswer)new DictationTextSubmission(dictation.Phrase),
+                    AudioContextDraft audioContext => new AudioContextAnswerSubmission(audioContext.CorrectOptionIndex),
+                    _ => throw new InvalidOperationException()
+                };
+                Assert.True((await Submit(exercise.Id, answer)).IsCorrect);
+            }
+            using var finished = await PostCsrfAsync(student, $"{attemptUrl}/complete", new { });
+            finished.EnsureSuccessStatusCode();
+        }
+        finally
+        {
+            audioDirectory.Delete(recursive: true);
+        }
     }
 
     [Fact]

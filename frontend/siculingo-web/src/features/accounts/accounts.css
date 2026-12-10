@@ -146,6 +146,9 @@
 .lesson-objective-hint { font: 12px/1.6 Inter, sans-serif; color: var(--muted); }
 .lesson-options { display: grid; gap: 11px; }
 .pronunciation-audio { width: 100%; }
+.lesson-audio-block { display: grid; gap: 8px; }
+.lesson-dictation-input { width: 100%; min-height: 52px; padding: 12px 15px; border-radius: 14px; border: 2px solid var(--line); border-bottom-width: 4px; background: #fcfbfe; font-size: 17px; }
+.lesson-dictation-input:focus { border-color: var(--purple); outline: none; }
 .lesson-option-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 12px 15px; border-radius: 14px; border: 2px solid var(--line); border-bottom-width: 4px; background: #fcfbfe; text-align: left; font-size: 15px; }
 .lesson-option-btn.selected { border-color: var(--purple); background: var(--purple-soft); color: var(--purple-dark); }
 .lesson-option-index { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; border: 1.5px solid #d7cde6; font-size: 12px; font-weight: 900; color: var(--muted); flex-shrink: 0; background: white; }

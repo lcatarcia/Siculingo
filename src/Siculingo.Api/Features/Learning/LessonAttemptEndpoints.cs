@@ -673,8 +673,28 @@ public static class LessonAttemptEndpoints
             fillBlank.Options),
         PronunciationDraft pronunciation => new StudentPronunciationExercise(
             pronunciation.Id, pronunciation.Prompt, pronunciation.Phrase, pronunciation.WrittenOptions, scoring.IsEnabled(pronunciation)),
+        DictationDraft dictation => new StudentDictationExercise(
+            dictation.Id, dictation.Prompt, dictation.Meaning, StableShuffle(attemptId, dictation.Id, dictation.Tiles, dictation.AnswerWords)),
+        AudioContextDraft audioContext => new StudentAudioContextExercise(
+            audioContext.Id, audioContext.Prompt, audioContext.Phrase, audioContext.Options),
         _ => throw new InvalidOperationException($"Unsupported exercise type {exercise.GetType().Name}.")
     };
+
+    private static List<string> StableShuffle(Guid attemptId, string exerciseId, List<string> items, List<string> answerOrder)
+    {
+        var ordered = items
+            .Select((value, index) => (value, key: Convert.ToHexString(global::System.Security.Cryptography.SHA256.HashData(
+                global::System.Text.Encoding.UTF8.GetBytes($"{attemptId}|{exerciseId}|{index}|{value}")))))
+            .OrderBy(entry => entry.key, StringComparer.Ordinal)
+            .Select(entry => entry.value)
+            .ToList();
+        if (ordered.Count > 1 && ordered.SequenceEqual(answerOrder, StringComparer.Ordinal))
+        {
+            ordered.Add(ordered[0]);
+            ordered.RemoveAt(0);
+        }
+        return ordered;
+    }
 
     private static List<string> ShuffleRightItems(Guid attemptId, string exerciseId, List<string> items)
     {
@@ -722,6 +742,47 @@ public static class LessonAttemptEndpoints
                 }
                 expectedDisplay = pronunciation.WrittenOptions[pronunciation.CorrectOptionIndex];
                 isCorrect = written.SelectedOptionIndex == pronunciation.CorrectOptionIndex;
+                return true;
+
+            case DictationDraft dictation:
+                if (answer is DictationTextSubmission typed)
+                {
+                    if (string.IsNullOrWhiteSpace(typed.Text) || typed.Text.Length > DictationDraft.MaxAnswerLength)
+                    {
+                        validationError = "Scrivi le parole che senti prima di controllare.";
+                        return false;
+                    }
+                    expectedDisplay = dictation.Phrase;
+                    isCorrect = DictationText.Matches(dictation.Phrase, typed.Text);
+                    return true;
+                }
+                if (answer is not DictationWrittenSubmission tiles || tiles.SelectedTokens is not { Count: > 0 })
+                {
+                    validationError = "Scrivi la frase che senti oppure componila con le tessere.";
+                    return false;
+                }
+                var remainingTiles = dictation.Tiles;
+                foreach (var token in tiles.SelectedTokens)
+                {
+                    if (string.IsNullOrWhiteSpace(token) || !remainingTiles.Remove(token))
+                    {
+                        validationError = "Le tessere scelte non appartengono a questo esercizio.";
+                        return false;
+                    }
+                }
+                expectedDisplay = dictation.Phrase;
+                isCorrect = tiles.SelectedTokens.SequenceEqual(dictation.AnswerWords, StringComparer.Ordinal);
+                return true;
+
+            case AudioContextDraft audioContext:
+                if (answer is not AudioContextAnswerSubmission contextAnswer
+                    || contextAnswer.SelectedOptionIndex < 0 || contextAnswer.SelectedOptionIndex >= audioContext.Options.Count)
+                {
+                    validationError = "Scegli dove e quando si usa questa frase.";
+                    return false;
+                }
+                expectedDisplay = audioContext.Options[audioContext.CorrectOptionIndex];
+                isCorrect = contextAnswer.SelectedOptionIndex == audioContext.CorrectOptionIndex;
                 return true;
 
             case ChoiceDraft choice:
@@ -827,6 +888,8 @@ public sealed record StartPracticeRequest(bool ReplaceActive = false);
 [JsonDerivedType(typeof(StudentGuidedTranslationExercise), "guidedTranslation")]
 [JsonDerivedType(typeof(StudentFillBlankExercise), "fillBlank")]
 [JsonDerivedType(typeof(StudentPronunciationExercise), "pronunciation")]
+[JsonDerivedType(typeof(StudentDictationExercise), "dictation")]
+[JsonDerivedType(typeof(StudentAudioContextExercise), "audioContext")]
 public abstract record StudentExerciseDto(string Id, string Prompt);
 
 public sealed record StudentChoiceExercise(string Id, string Prompt, List<string> Options)
@@ -842,6 +905,13 @@ public sealed record StudentFillBlankExercise(string Id, string Prompt, string T
     : StudentExerciseDto(Id, Prompt);
 
 public sealed record StudentPronunciationExercise(string Id, string Prompt, string Phrase, List<string> WrittenOptions, bool ExperimentalScoring)
+    : StudentExerciseDto(Id, Prompt);
+
+// The phrase is withheld: the student must write it from the audio.
+public sealed record StudentDictationExercise(string Id, string Prompt, string Meaning, List<string> Tiles)
+    : StudentExerciseDto(Id, Prompt);
+
+public sealed record StudentAudioContextExercise(string Id, string Prompt, string Phrase, List<string> Options)
     : StudentExerciseDto(Id, Prompt);
 
 public sealed record RecordedAnswerDto(
@@ -869,6 +939,9 @@ public sealed record MatchingPairInput(string Left, string Right);
 [JsonDerivedType(typeof(FillBlankAnswerSubmission), "fillBlank")]
 [JsonDerivedType(typeof(PronunciationOralSubmission), "pronunciationOral")]
 [JsonDerivedType(typeof(PronunciationWrittenSubmission), "pronunciationWritten")]
+[JsonDerivedType(typeof(DictationTextSubmission), "dictationText")]
+[JsonDerivedType(typeof(DictationWrittenSubmission), "dictationWritten")]
+[JsonDerivedType(typeof(AudioContextAnswerSubmission), "audioContext")]
 public abstract record SubmittedExerciseAnswer;
 
 public sealed record ChoiceAnswerSubmission(int SelectedOptionIndex) : SubmittedExerciseAnswer;
@@ -877,6 +950,9 @@ public sealed record GuidedTranslationAnswerSubmission(List<string> SelectedToke
 public sealed record FillBlankAnswerSubmission(int SelectedOptionIndex) : SubmittedExerciseAnswer;
 public sealed record PronunciationOralSubmission(double[][]? Features = null) : SubmittedExerciseAnswer;
 public sealed record PronunciationWrittenSubmission(int SelectedOptionIndex) : SubmittedExerciseAnswer;
+public sealed record DictationTextSubmission(string Text) : SubmittedExerciseAnswer;
+public sealed record DictationWrittenSubmission(List<string> SelectedTokens) : SubmittedExerciseAnswer;
+public sealed record AudioContextAnswerSubmission(int SelectedOptionIndex) : SubmittedExerciseAnswer;
 
 public sealed record SubmitExerciseAnswerRequest(string ExerciseId, SubmittedExerciseAnswer Answer);
 

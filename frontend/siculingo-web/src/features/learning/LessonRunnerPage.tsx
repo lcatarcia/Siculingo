@@ -20,6 +20,18 @@ function toNumber(value: number | string): number {
   return typeof value === 'number' ? value : Number(value)
 }
 
+function asDictation(exercise: StudentExercise) {
+  return 'tiles' in exercise ? exercise : null
+}
+
+function asAudioContext(exercise: StudentExercise) {
+  return 'options' in exercise && 'phrase' in exercise && !('writtenOptions' in exercise) ? exercise : null
+}
+
+function exerciseAudioUrl(attemptId: string, exerciseId: string) {
+  return `/api/v1/learning/attempts/${attemptId}/exercises/${encodeURIComponent(exerciseId)}/audio`
+}
+
 type Props = {
   initialAttempt: LessonAttempt
   sounds: LessonSounds
@@ -62,6 +74,10 @@ export default function LessonRunnerPage({
   const [referenceUnavailable, setReferenceUnavailable] = useState(false)
   // GuidedTranslation selected token indices in order
   const [selectedTokenIndices, setSelectedTokenIndices] = useState<number[]>([])
+  // Audio exercises: text-only fallback, typed dictation and audio loading failure
+  const [listenFallback, setListenFallback] = useState(false)
+  const [dictationText, setDictationText] = useState('')
+  const [audioFailed, setAudioFailed] = useState(false)
   // Matching state: active left item + assigned left->right map
   const [activeLeft, setActiveLeft] = useState<string | null>(null)
   const [matchedPairs, setMatchedPairs] = useState<Record<string, string>>({})
@@ -139,6 +155,9 @@ export default function LessonRunnerPage({
     setReferenceRequested(false)
     setReferenceUnavailable(false)
     setSelectedTokenIndices([])
+    setListenFallback(false)
+    setDictationText('')
+    setAudioFailed(false)
     setActiveLeft(null)
     setMatchedPairs({})
     setReportOpen(false)
@@ -168,6 +187,17 @@ export default function LessonRunnerPage({
   }
 
   function buildSubmission(exercise: StudentExercise): SubmittedAnswer | null {
+    const dictation = asDictation(exercise)
+    if (dictation) {
+      if (listenFallback) {
+        if (selectedTokenIndices.length === 0) return null
+        return { kind: 'dictationWritten', selectedTokens: selectedTokenIndices.map(index => dictation.tiles[index]) }
+      }
+      return dictationText.trim() ? { kind: 'dictationText', text: dictationText } : null
+    }
+    if (asAudioContext(exercise)) {
+      return selectedOption === null ? null : { kind: 'audioContext', selectedOptionIndex: selectedOption }
+    }
     if ('writtenOptions' in exercise) {
       if (writtenPronunciation)
         return selectedOption === null ? null : { kind: 'pronunciationWritten', selectedOptionIndex: selectedOption }
@@ -508,12 +538,18 @@ export default function LessonRunnerPage({
 
   const submission = buildSubmission(currentExercise)
   const pronunciation = 'writtenOptions' in currentExercise ? currentExercise : null
+  const dictation = asDictation(currentExercise)
+  const audioContext = asAudioContext(currentExercise)
+  const audioExercise = dictation ?? audioContext
+  const tileList = dictation ? (listenFallback ? dictation.tiles : null) : 'tokens' in currentExercise ? currentExercise.tokens : null
   const showOralRetry = Boolean(pronunciation && oralRetry && !recording && !writtenPronunciation && !feedback)
   const completedSteps = feedback ? toNumber(feedback.answeredCount) : answeredCount
   const progressPercent = Math.round((completedSteps / Math.max(1, totalExercises)) * 100)
 
   const formatLabel =
     pronunciation ? 'PRONUNCIA'
+    : dictation ? 'DETTATO'
+    : audioContext ? 'DOVE E QUANDO'
     : 'textWithGap' in currentExercise
       ? 'COMPLETA LA FRASE'
       : 'options' in currentExercise
@@ -627,9 +663,77 @@ export default function LessonRunnerPage({
                 ? writtenPronunciation ? 'Qual è il significato in italiano?' : 'Leggi la frase ad alta voce'
                 : currentExercise.prompt}
             </h1>
-            <p className="lesson-objective-hint">{pronunciation ? pronunciation.prompt : attempt.lessonObjective}</p>
+            <p className="lesson-objective-hint">
+              {pronunciation
+                ? pronunciation.prompt
+                : audioExercise && listenFallback
+                  ? 'Versione testuale: nessun audio necessario.'
+                  : attempt.lessonObjective}
+            </p>
           </div>
         </div>
+
+        {audioExercise && (
+          <div className="lesson-audio-block">
+            {listenFallback ? (
+              <>
+                {audioContext && <p className="lesson-gap-sentence" lang="scn">{audioContext.phrase}</p>}
+                {dictation && <p className="lesson-gap-sentence">{dictation.meaning}</p>}
+              </>
+            ) : audioFailed ? (
+              <p className="account-error" role="status">
+                Audio non disponibile. Puoi continuare con la versione testuale.
+              </p>
+            ) : (
+              <audio
+                key={audioExercise.id}
+                className="pronunciation-audio"
+                controls
+                preload="auto"
+                aria-label="Ascolta l’audio"
+                src={exerciseAudioUrl(attempt.attemptId, audioExercise.id)}
+                onError={() => setAudioFailed(true)}
+              />
+            )}
+            {dictation && !listenFallback && (
+              <input
+                className="lesson-dictation-input"
+                type="text"
+                lang="scn"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                maxLength={200}
+                aria-label="Scrivi ogni parola che senti"
+                placeholder="Scrivi ciò che senti…"
+                value={dictationText}
+                disabled={busy || feedback !== null}
+                onChange={event => setDictationText(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter' && submission && !busy && !feedback) {
+                    event.preventDefault()
+                    void handlePrimaryAction()
+                  }
+                }}
+              />
+            )}
+            {!feedback && (
+              <button
+                type="button"
+                className="account-text-button"
+                disabled={busy}
+                onClick={() => {
+                  setListenFallback(value => !value)
+                  setSelectedOption(null)
+                  setSelectedTokenIndices([])
+                  setDictationText('')
+                }}
+              >
+                {listenFallback ? 'Torna all’ascolto' : 'Ora non posso ascoltare'}
+              </button>
+            )}
+          </div>
+        )}
 
         {pronunciation && (
           <>
@@ -663,7 +767,7 @@ export default function LessonRunnerPage({
           </>
         )}
 
-        {'options' in currentExercise && !('textWithGap' in currentExercise) && (
+        {'options' in currentExercise && !('textWithGap' in currentExercise) && !dictation && (
           <div className="lesson-options" role="group" aria-label="Opzioni di risposta">
             {currentExercise.options.map((option, index) => (
               <button
@@ -712,7 +816,7 @@ export default function LessonRunnerPage({
           </div>
         )}
 
-        {'tokens' in currentExercise && (
+        {tileList && (
           <div className="lesson-translation">
             <div className="lesson-token-tray" aria-label="Frase composta" aria-live="polite">
               {selectedTokenIndices.length === 0 ? (
@@ -724,18 +828,18 @@ export default function LessonRunnerPage({
                     type="button"
                     className="lesson-token chosen"
                     disabled={busy || feedback !== null}
-                    aria-label={`Rimuovi tessera ${currentExercise.tokens[tokenIdx]}`}
+                    aria-label={`Rimuovi tessera ${tileList[tokenIdx]}`}
                     onClick={() =>
                       setSelectedTokenIndices(prev => prev.filter((_, itemPos) => itemPos !== pos))
                     }
                   >
-                    {currentExercise.tokens[tokenIdx]}
+                    {tileList[tokenIdx]}
                   </button>
                 ))
               )}
             </div>
             <div className="lesson-token-bank" role="group" aria-label="Tessere disponibili">
-              {currentExercise.tokens.map((token, index) => {
+              {tileList.map((token, index) => {
                 const used = selectedTokenIndices.includes(index)
                 return (
                   <button

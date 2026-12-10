@@ -31,6 +31,8 @@ export type EditorialLessonSummary = components['schemas']['EditorialLessonSumma
 export type EditorialLessonDetail = components['schemas']['EditorialLessonDetailResponse']
 export type LinguisticLexemeItem = components['schemas']['LinguisticLexemeDto']
 export type AdminReportItem = components['schemas']['AdminReportDto']
+export type ReportedExercise = components['schemas']['ReportedExerciseDto']
+export type MyReport = components['schemas']['MyReportDto']
 export type ManagedUserItem = components['schemas']['ManagedUserDto']
 export type AdminAuditItem = components['schemas']['AdminAuditEntryDto']
 export type LegalNotice = components['schemas']['LegalNoticeResponse']
@@ -246,6 +248,20 @@ export async function reportExerciseIssue(
   })
   if (!data) fail(response, error)
   return data
+}
+
+export async function myReports(signal?: AbortSignal): Promise<MyReport[]> {
+  const { data, error, response } = await client.GET('/api/v1/reports/mine', { signal, cache: 'no-store' })
+  if (!data) fail(response, error)
+  return data.items
+}
+
+export async function acknowledgeMyReports(reportIds: string[]): Promise<void> {
+  const { error, response } = await client.POST('/api/v1/reports/mine/acknowledge', {
+    body: { reportIds },
+    headers: await csrf(),
+  })
+  if (!response.ok) fail(response, error)
 }
 
 export async function adminOverview(signal?: AbortSignal): Promise<AdminOverview> {

@@ -300,8 +300,8 @@ public sealed class AdminContentAndModerationTests : IAsyncLifetime
         using var editorUsersDenied = await editorClient.GetAsync("/api/v1/admin/users");
         Assert.Equal(HttpStatusCode.Forbidden, editorUsersDenied.StatusCode);
 
-        using var editorReportsDenied = await editorClient.GetAsync("/api/v1/admin/reports");
-        Assert.Equal(HttpStatusCode.Forbidden, editorReportsDenied.StatusCode);
+        using var editorReportsAllowed = await editorClient.GetAsync("/api/v1/admin/reports");
+        Assert.Equal(HttpStatusCode.OK, editorReportsAllowed.StatusCode);
 
         // Admin cannot publish before linguistic approval either (409 Conflict)
         using var unapprovedPublish = await PostCsrfAsync(
@@ -697,6 +697,67 @@ public sealed class AdminContentAndModerationTests : IAsyncLifetime
         Assert.Contains(audit.Items, item => item.ActionType == "report.resolved");
         Assert.Contains(audit.Items, item => item.ActionType == "user.suspended");
         Assert.Contains(audit.Items, item => item.ActionType == "user.reinstated");
+    }
+
+    [Fact]
+    public async Task Reporter_sees_handled_report_with_note_and_can_acknowledge_it()
+    {
+        using var studentClient = Client();
+        using var otherClient = Client();
+        using var adminClient = Client();
+
+        await RegisterAsync(studentClient, "segnalatore_feedback");
+        await RegisterAsync(otherClient, "altro_utente_feedback");
+        await RegisterAsync(adminClient, "admin_feedback");
+        await GrantRoleViaCliAsync("admin_feedback:Admin");
+        await LoginAsync(adminClient, "admin_feedback");
+
+        string exerciseId;
+        await using (var db = factory.CreateDbContext())
+        {
+            var snapshot = await db.Lessons.AsNoTracking().Where(lesson => lesson.Id == Lesson1Id)
+                .Select(lesson => lesson.PublishedSnapshotJson ?? lesson.EditorialDraftJson).SingleAsync();
+            exerciseId = PilotDraft.ParseLesson(snapshot!).Exercises[0].Id;
+        }
+
+        using var reportResp = await PostCsrfAsync(
+            studentClient,
+            "/api/v1/reports/exercises",
+            new CreateExerciseReportRequest(Lesson1Id, exerciseId, "variante", "Talè si usa come esclamazione, Talìa per guardare."));
+        reportResp.EnsureSuccessStatusCode();
+        var created = await reportResp.Content.ReadFromJsonAsync<ReportCreatedResponse>();
+        Assert.NotNull(created);
+
+        var adminList = await adminClient.GetFromJsonAsync<AdminReportListResponse>("/api/v1/admin/reports?status=open");
+        var listed = Assert.Single(adminList!.Items, item => item.Id == created.ReportId);
+        Assert.False(string.IsNullOrWhiteSpace(listed.TargetExercise?.Prompt));
+
+        var beforeResolve = await studentClient.GetFromJsonAsync<MyReportListResponse>("/api/v1/reports/mine");
+        Assert.False(Assert.Single(beforeResolve!.Items).NeedsAcknowledgement);
+
+        using var resolveResp = await PostCsrfAsync(
+            adminClient,
+            $"/api/v1/admin/reports/{created.ReportId}/resolve",
+            new ResolveUserReportRequest("resolved", "Abbiamo distinto Talè e Talìa."));
+        resolveResp.EnsureSuccessStatusCode();
+
+        var afterResolve = await studentClient.GetFromJsonAsync<MyReportListResponse>("/api/v1/reports/mine");
+        var mine = Assert.Single(afterResolve!.Items);
+        Assert.True(mine.NeedsAcknowledgement);
+        Assert.Equal("Abbiamo distinto Talè e Talìa.", mine.ResolutionNote);
+
+        var otherList = await otherClient.GetFromJsonAsync<MyReportListResponse>("/api/v1/reports/mine");
+        Assert.Empty(otherList!.Items);
+
+        using var foreignAck = await PostCsrfAsync(otherClient, "/api/v1/reports/mine/acknowledge", new AcknowledgeReportsRequest([created.ReportId]));
+        Assert.Equal(HttpStatusCode.NoContent, foreignAck.StatusCode);
+        var stillPending = await studentClient.GetFromJsonAsync<MyReportListResponse>("/api/v1/reports/mine");
+        Assert.True(Assert.Single(stillPending!.Items).NeedsAcknowledgement);
+
+        using var ack = await PostCsrfAsync(studentClient, "/api/v1/reports/mine/acknowledge", new AcknowledgeReportsRequest([created.ReportId]));
+        Assert.Equal(HttpStatusCode.NoContent, ack.StatusCode);
+        var afterAck = await studentClient.GetFromJsonAsync<MyReportListResponse>("/api/v1/reports/mine");
+        Assert.False(Assert.Single(afterAck!.Items).NeedsAcknowledgement);
     }
 
     private async Task GrantRoleViaCliAsync(string rawArg) =>

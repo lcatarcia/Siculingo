@@ -16,6 +16,7 @@ import {
 } from '../../shared/api/accounts'
 import DashboardSummaryStrip from '../gamification/DashboardSummaryStrip'
 import MissionsPanel from '../gamification/MissionsPanel'
+import ReportFeedbackBanner from './ReportFeedbackBanner'
 import LessonRunnerPage from './LessonRunnerPage'
 import type { LessonSounds } from './lessonSounds'
 
@@ -294,6 +295,8 @@ export default function LearningPathPage({
           </button>
         </aside>
       )}
+
+      {state.kind === 'ready' && <ReportFeedbackBanner onExpired={onExpired} />}
 
       {state.kind === 'ready' && <MissionsPanel missions={state.missions} />}
 

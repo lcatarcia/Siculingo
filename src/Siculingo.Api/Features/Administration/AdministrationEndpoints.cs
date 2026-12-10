@@ -39,6 +39,16 @@ public static class AdministrationEndpoints
             .ProducesProblem(403)
             .ProducesProblem(404);
 
+        studentReports.MapGet("/mine", ListMyReports)
+            .WithName("ListMyExerciseReports")
+            .ProducesProblem(401);
+
+        studentReports.MapPost("/mine/acknowledge", AcknowledgeMyReports)
+            .WithName("AcknowledgeMyExerciseReports")
+            .ProducesProblem(400)
+            .ProducesProblem(401)
+            .ProducesProblem(403);
+
         // Editorial access group (Editor + Admin)
         var editorial = endpoints.MapGroup("/api/v1/admin")
             .WithTags("Administration")
@@ -94,6 +104,18 @@ public static class AdministrationEndpoints
             .ProducesProblem(403)
             .ProducesProblem(404);
 
+        editorial.MapGet("/reports", ListReports)
+            .WithName("ListUserReports")
+            .ProducesProblem(401)
+            .ProducesProblem(403);
+
+        editorial.MapPost("/reports/{reportId:guid}/resolve", ResolveReport)
+            .WithName("ResolveUserReport")
+            .ProducesProblem(400)
+            .ProducesProblem(401)
+            .ProducesProblem(403)
+            .ProducesProblem(404);
+
         // Admin / Reviewer-only endpoints (Admin)
         var adminOnly = endpoints.MapGroup("/api/v1/admin")
             .WithTags("Administration")
@@ -128,18 +150,6 @@ public static class AdministrationEndpoints
 
         adminOnly.MapPost("/lexemes/{lexemeId:guid}/review", ReviewLexeme)
             .WithName("ReviewLinguisticLexeme")
-            .ProducesProblem(400)
-            .ProducesProblem(401)
-            .ProducesProblem(403)
-            .ProducesProblem(404);
-
-        adminOnly.MapGet("/reports", ListReports)
-            .WithName("ListUserReports")
-            .ProducesProblem(401)
-            .ProducesProblem(403);
-
-        adminOnly.MapPost("/reports/{reportId:guid}/resolve", ResolveReport)
-            .WithName("ResolveUserReport")
             .ProducesProblem(400)
             .ProducesProblem(401)
             .ProducesProblem(403)
@@ -313,9 +323,8 @@ public static class AdministrationEndpoints
         var totalLexemes = await db.LinguisticLexemes.CountAsync(cancellationToken);
         var approvedLexemes = await db.LinguisticLexemes.CountAsync(x => x.ReviewState == EditorialReviewState.Approved, cancellationToken);
         var completedAttempts = await db.LessonAttempts.CountAsync(a => a.Status == LessonAttemptStatus.Completed, cancellationToken);
-        var openReports = isAdmin
-            ? await db.UserReports.CountAsync(r => r.Status == ReportStatus.Open || r.Status == ReportStatus.InReview, cancellationToken)
-            : 0;
+        var openReports = await db.UserReports.CountAsync(
+            r => r.Status == ReportStatus.Open || r.Status == ReportStatus.InReview, cancellationToken);
 
         return TypedResults.Ok(new AdminOverviewResponse(
             isAdmin ? "admin" : "editor",
@@ -943,6 +952,9 @@ public static class AdministrationEndpoints
             .Where(l => lessonIds.Contains(l.Id))
             .ToDictionaryAsync(l => l.Id, l => l.Title, cancellationToken);
 
+        var exercises = await ReportedExerciseContext.LoadAsync(
+            db, rawReports.Select(ExerciseKey).Where(key => key.LessonId != Guid.Empty).Distinct().ToList(), cancellationToken);
+
         var mapped = rawReports.Select(r => new AdminReportDto(
             r.Id,
             FormatReportKind(r.Kind),
@@ -957,7 +969,8 @@ public static class AdministrationEndpoints
             r.ResolutionNote,
             r.ResolvedByUserId.HasValue ? usernames.GetValueOrDefault(r.ResolvedByUserId.Value) : null,
             r.CreatedAtUtc,
-            r.ResolvedAtUtc)).ToList();
+            r.ResolvedAtUtc,
+            exercises.GetValueOrDefault(ExerciseKey(r)))).ToList();
 
         return TypedResults.Ok(new AdminReportListResponse(mapped));
     }
@@ -1000,6 +1013,7 @@ public static class AdministrationEndpoints
         report.ResolutionNote = note;
         report.ResolvedByUserId = actor.Id;
         report.ResolvedAtUtc = targetStatus is ReportStatus.Resolved or ReportStatus.Dismissed ? now : null;
+        report.ReporterAcknowledgedAtUtc = null;
 
         AddAudit(db, actor, $"report.{FormatReportStatus(targetStatus)}", "report", report.Id.ToString(),
             $"Segnalazione su esercizio {report.TargetExerciseId ?? "-"} aggiornata a {FormatReportStatus(targetStatus)}.", now);
@@ -1031,8 +1045,74 @@ public static class AdministrationEndpoints
             report.ResolutionNote,
             actor.UserName,
             report.CreatedAtUtc,
-            report.ResolvedAtUtc));
+            report.ResolvedAtUtc,
+            (await ReportedExerciseContext.LoadAsync(db, [ExerciseKey(report)], cancellationToken))
+                .GetValueOrDefault(ExerciseKey(report))));
     }
+
+    private static (Guid LessonId, string ExerciseId) ExerciseKey(UserReport report) =>
+        (report.TargetLessonId ?? Guid.Empty, report.TargetExerciseId ?? string.Empty);
+
+    private static async Task<Results<Ok<MyReportListResponse>, UnauthorizedHttpResult>> ListMyReports(
+        ClaimsPrincipal principal,
+        SiculingoDbContext db,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(principal, out var userId))
+            return TypedResults.Unauthorized();
+
+        var reports = await db.UserReports.AsNoTracking()
+            .Where(report => report.ReporterUserId == userId && report.Kind == ReportKind.ContentExercise)
+            .OrderByDescending(report => report.CreatedAtUtc)
+            .Take(30)
+            .ToListAsync(cancellationToken);
+
+        var lessonIds = reports.Where(r => r.TargetLessonId.HasValue).Select(r => r.TargetLessonId!.Value).Distinct().ToList();
+        var lessonTitles = await db.Lessons.AsNoTracking()
+            .Where(lesson => lessonIds.Contains(lesson.Id))
+            .ToDictionaryAsync(lesson => lesson.Id, lesson => lesson.Title, cancellationToken);
+
+        return TypedResults.Ok(new MyReportListResponse(reports.Select(report => new MyReportDto(
+            report.Id,
+            FormatReportStatus(report.Status),
+            report.ReasonCategory,
+            report.TargetLessonId.HasValue ? lessonTitles.GetValueOrDefault(report.TargetLessonId.Value) : null,
+            report.Message,
+            report.ResolutionNote,
+            report.CreatedAtUtc,
+            report.ResolvedAtUtc,
+            IsClosed(report) && report.ReporterAcknowledgedAtUtc is null)).ToList()));
+    }
+
+    private static async Task<Results<NoContent, UnauthorizedHttpResult, ProblemHttpResult>> AcknowledgeMyReports(
+        AcknowledgeReportsRequest request,
+        ClaimsPrincipal principal,
+        SiculingoDbContext db,
+        TimeProvider clock,
+        CancellationToken cancellationToken)
+    {
+        if (!TryGetUserId(principal, out var userId))
+            return TypedResults.Unauthorized();
+
+        if (request.ReportIds is not { Count: > 0 and <= 100 })
+        {
+            return TypedResults.Problem(statusCode: 400, title: "Segnalazioni non valide",
+                detail: "Indica da 1 a 100 segnalazioni da segnare come lette.");
+        }
+
+        var ids = request.ReportIds.Distinct().ToList();
+        var now = clock.GetUtcNow();
+        await db.UserReports
+            .Where(report => report.ReporterUserId == userId && ids.Contains(report.Id)
+                             && report.ReporterAcknowledgedAtUtc == null
+                             && (report.Status == ReportStatus.Resolved || report.Status == ReportStatus.Dismissed))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(report => report.ReporterAcknowledgedAtUtc, now), cancellationToken);
+
+        return TypedResults.NoContent();
+    }
+
+    private static bool IsClosed(UserReport report) =>
+        report.Status is ReportStatus.Resolved or ReportStatus.Dismissed;
 
     private static async Task<Ok<ManagedUserListResponse>> ListManagedUsers(
         string? search,
@@ -1571,9 +1651,23 @@ public sealed record AdminReportDto(
     string? ResolutionNote,
     string? ResolvedByUsername,
     DateTimeOffset CreatedAtUtc,
-    DateTimeOffset? ResolvedAtUtc);
+    DateTimeOffset? ResolvedAtUtc,
+    ReportedExerciseDto? TargetExercise);
 
 public sealed record ResolveUserReportRequest(string Status, string? ResolutionNote);
+
+public sealed record MyReportListResponse(IReadOnlyList<MyReportDto> Items);
+public sealed record MyReportDto(
+    Guid Id,
+    string Status,
+    string ReasonCategory,
+    string? LessonTitle,
+    string Message,
+    string? ResolutionNote,
+    DateTimeOffset CreatedAtUtc,
+    DateTimeOffset? ResolvedAtUtc,
+    bool NeedsAcknowledgement);
+public sealed record AcknowledgeReportsRequest(IReadOnlyList<Guid>? ReportIds);
 
 public sealed record ManagedUserListResponse(IReadOnlyList<ManagedUserDto> Items);
 public sealed record ManagedUserDto(

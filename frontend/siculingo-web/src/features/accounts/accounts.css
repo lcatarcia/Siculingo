@@ -314,6 +314,14 @@
 .admin-search-input { max-width: 260px; }
 .admin-card-list { list-style: none; display: grid; gap: 12px; padding: 0; margin-top: 14px; }
 .admin-item-card { border: 1.5px solid var(--line); border-radius: 16px; padding: 15px; background: #fcfbfe; display: grid; gap: 8px; }
+.admin-report-exercise { display: grid; gap: 4px; padding: 10px 12px; border-left: 3px solid var(--purple); border-radius: 8px; background: var(--purple-soft); font: 12px/1.6 Inter, sans-serif; }
+.admin-report-exercise ul { margin: 0; padding-left: 18px; }
+.admin-report-note { display: grid; gap: 4px; }
+.admin-report-note textarea { width: 100%; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; font: 12px/1.5 Inter, sans-serif; resize: vertical; }
+.report-feedback-banner { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 16px; margin-top: 18px; padding: 14px 18px; border: 2px solid var(--line); border-bottom-width: 4px; border-radius: 18px; background: var(--purple-soft); }
+.report-feedback-banner ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; font: 12px/1.6 Inter, sans-serif; }
+.report-feedback-banner small { display: block; color: var(--muted); }
+@media (max-width: 760px) { .report-feedback-banner { grid-template-columns: 1fr; } }
 .admin-item-card p { font: 13px/1.6 Inter, sans-serif; color: var(--ink); }
 .admin-item-card small { display: block; font: 11px/1.5 Inter, sans-serif; color: var(--muted); }
 /* Stage 7: Hearts, Practice, Missions, Leagues & Social */

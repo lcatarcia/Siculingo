@@ -73,6 +73,7 @@ public sealed class UserReport
     public Guid? ResolvedByUserId { get; set; }
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public DateTimeOffset? ResolvedAtUtc { get; set; }
+    public DateTimeOffset? ReporterAcknowledgedAtUtc { get; set; }
 }
 
 public sealed class AdminAuditEntry

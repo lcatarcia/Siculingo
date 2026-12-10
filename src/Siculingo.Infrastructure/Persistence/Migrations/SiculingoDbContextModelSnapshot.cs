@@ -311,6 +311,9 @@ namespace Siculingo.Infrastructure.Persistence.Migrations
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<DateTimeOffset?>("ReporterAcknowledgedAtUtc")
+                        .HasColumnType("datetimeoffset");
+
                     b.Property<Guid?>("ReporterUserId")
                         .HasColumnType("uniqueidentifier");
 

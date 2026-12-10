@@ -74,6 +74,7 @@ export default function AdminConsolePage({ account, onExpired }: Props) {
 
   const [reports, setReports] = useState<AdminReportItem[]>([])
   const [reportFilter, setReportFilter] = useState<string>('open')
+  const [reportNotes, setReportNotes] = useState<Record<string, string>>({})
   const [users, setUsers] = useState<ManagedUserItem[]>([])
   const [userSearch, setUserSearch] = useState('')
   const [auditItems, setAuditItems] = useState<AdminAuditItem[]>([])
@@ -127,7 +128,7 @@ export default function AdminConsolePage({ account, onExpired }: Props) {
   }, [tab, handleApiError])
 
   useEffect(() => {
-    if (tab !== 'reports' || !isAdmin) return
+    if (tab !== 'reports') return
     const controller = new AbortController()
     adminReports(reportFilter === 'all' ? undefined : reportFilter, controller.signal)
       .then(items => {
@@ -137,7 +138,7 @@ export default function AdminConsolePage({ account, onExpired }: Props) {
         if (!controller.signal.aborted) handleApiError(err)
       })
     return () => controller.abort()
-  }, [tab, reportFilter, isAdmin, handleApiError])
+  }, [tab, reportFilter, handleApiError])
 
   useEffect(() => {
     if (tab !== 'users' || !isAdmin) return
@@ -502,17 +503,17 @@ export default function AdminConsolePage({ account, onExpired }: Props) {
         >
           Lessico catanese
         </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'reports'}
+          className={`trophy-filter-pill ${tab === 'reports' ? 'active' : ''}`}
+          onClick={() => setTab('reports')}
+        >
+          Segnalazioni {overview && toNumber(overview.openReports) > 0 ? `(${toNumber(overview.openReports)})` : ''}
+        </button>
         {isAdmin && (
           <>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'reports'}
-              className={`trophy-filter-pill ${tab === 'reports' ? 'active' : ''}`}
-              onClick={() => setTab('reports')}
-            >
-              Segnalazioni {overview && toNumber(overview.openReports) > 0 ? `(${toNumber(overview.openReports)})` : ''}
-            </button>
             <button
               type="button"
               role="tab"
@@ -905,7 +906,7 @@ export default function AdminConsolePage({ account, onExpired }: Props) {
         </div>
       )}
 
-      {tab === 'reports' && isAdmin && (
+      {tab === 'reports' && (
         <div className="learning-panel">
           <div className="learning-unit-header">
             <h2>Segnalazioni su esercizi e contenuti</h2>
@@ -947,26 +948,64 @@ export default function AdminConsolePage({ account, onExpired }: Props) {
                     <span className={`admin-pill ${report.status === 'open' ? 'inReview' : 'published'}`}>{report.status}</span>
                   </div>
                   <p>{report.message}</p>
+                  {report.targetExercise && (
+                    <div className="admin-report-exercise">
+                      <small>Esercizio segnalato ({report.targetExercise.kind})</small>
+                      <strong>{report.targetExercise.prompt}</strong>
+                      {report.targetExercise.details.length > 0 && (
+                        <ul>
+                          {report.targetExercise.details.map(detail => (
+                            <li key={detail}>{detail}</li>
+                          ))}
+                        </ul>
+                      )}
+                      {report.targetExercise.explanation && <small>Spiegazione: {report.targetExercise.explanation}</small>}
+                    </div>
+                  )}
                   {report.resolutionNote && <small>Nota risoluzione: {report.resolutionNote}</small>}
                   {report.status === 'open' && (
-                    <div className="admin-action-row">
-                      <button
-                        type="button"
-                        className="account-primary admin-inline-primary"
-                        disabled={busy}
-                        onClick={() => void handleResolveReport(report.id, 'resolved', 'Verificato e preso in carico dalla redazione.')}
-                      >
-                        Segna come risolta
-                      </button>
-                      <button
-                        type="button"
-                        className="account-secondary"
-                        disabled={busy}
-                        onClick={() => void handleResolveReport(report.id, 'dismissed', 'Nessuna anomalia riscontrata.')}
-                      >
-                        Archivia
-                      </button>
-                    </div>
+                    <>
+                      <label className="admin-report-note">
+                        <small>Nota (visibile a chi ha segnalato)</small>
+                        <textarea
+                          rows={2}
+                          maxLength={500}
+                          placeholder="Es. Hai ragione: abbiamo corretto la traduzione."
+                          value={reportNotes[report.id] ?? ''}
+                          onChange={event => setReportNotes(notes => ({ ...notes, [report.id]: event.target.value }))}
+                        />
+                      </label>
+                      <div className="admin-action-row">
+                        <button
+                          type="button"
+                          className="account-primary admin-inline-primary"
+                          disabled={busy}
+                          onClick={() =>
+                            void handleResolveReport(
+                              report.id,
+                              'resolved',
+                              reportNotes[report.id]?.trim() || 'Verificato e preso in carico dalla redazione.',
+                            )
+                          }
+                        >
+                          Segna come risolta
+                        </button>
+                        <button
+                          type="button"
+                          className="account-secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            void handleResolveReport(
+                              report.id,
+                              'dismissed',
+                              reportNotes[report.id]?.trim() || 'Nessuna anomalia riscontrata.',
+                            )
+                          }
+                        >
+                          Archivia
+                        </button>
+                      </div>
+                    </>
                   )}
                 </li>
               ))}

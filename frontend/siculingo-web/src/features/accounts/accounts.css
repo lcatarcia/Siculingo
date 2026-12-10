@@ -147,7 +147,7 @@
 .lesson-options { display: grid; gap: 11px; }
 .pronunciation-audio { width: 100%; }
 .lesson-audio-block { display: grid; gap: 8px; }
-.lesson-dictation-input { width: 100%; min-height: 52px; padding: 12px 15px; border-radius: 14px; border: 2px solid var(--line); border-bottom-width: 4px; background: #fcfbfe; font-size: 17px; }
+.lesson-dictation-input { width: 100%; min-height: 52px; padding: 12px 15px; border-radius: 14px; border: 2px solid var(--line); border-bottom-width: 4px; background: #fcfbfe; color: var(--ink); font: 17px Inter, sans-serif; }
 .lesson-dictation-input:focus { border-color: var(--purple); outline: none; }
 .lesson-option-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 12px 15px; border-radius: 14px; border: 2px solid var(--line); border-bottom-width: 4px; background: #fcfbfe; text-align: left; font-size: 15px; }
 .lesson-option-btn.selected { border-color: var(--purple); background: var(--purple-soft); color: var(--purple-dark); }
@@ -497,7 +497,7 @@
   .lesson-report-trigger, .lesson-report-box input, .lesson-report-box select, .admin-editor-form input,
   .admin-editor-form select, .admin-editor-form textarea, .admin-inline-form input, .admin-search-input,
   .admin-unit-block, .admin-item-card, .mission-item, .leaderboard-row, .social-search-form input,
-  .social-user-card, .social-profile-metrics > div, .settings-privacy-select {
+  .social-user-card, .social-profile-metrics > div, .settings-privacy-select, .lesson-dictation-input {
     background: var(--surface-raised);
   }
 
